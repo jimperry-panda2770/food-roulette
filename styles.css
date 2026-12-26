@@ -165,3 +165,11 @@ html[data-text=xl] .looks .choices { grid-template-columns: repeat(2, minmax(0, 
 @media print { header.top, nav.tabs, #toast { display: none; } }
 @media (prefers-reduced-motion: reduce) { #sound.flash { animation-timing-function: step-end; } }
 details .in h2 { font-size: 1.05rem; }
+.stud { fill: var(--stud); } .wheelbox[data-do] { cursor: pointer; }
+.going .stud:nth-of-type(odd) { animation: lights .7s steps(1) infinite; } .going .stud:nth-of-type(even) { animation: lights .7s steps(1) -.35s infinite; } @keyframes lights { 50% { opacity: .15; } }
+.going.gentle .stud { animation: none !important; }
+#pointer { transform-origin: 0 -112px; }
+.hero .btn[disabled] { opacity: 1; background: transparent; color: var(--ink); border-color: transparent; }
+.stopped h1 { font-size: 2.6rem; }
+.menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; } html[data-text=xl] .menu { grid-template-columns: minmax(0, 1fr); }
+#sheet > .btn.big { margin-right: 0; }

@@ -2,9 +2,16 @@
 // People see the newest notes when an update is ready, and the whole list in Settings under What's new.
 self.APP = {
   id: 'food-roulette',
-  version: '1.0.0',
+  version: '1.1.0',
   feedback: 'https://github.com/jimperry-panda2770/food-roulette/issues/new',
   notes: [
+    { version: '1.1.0', date: 'December 25, 2026', items: [
+      'The wheel really spins now: seven turns, blinking lights, and a pause on your number before it shows the food.',
+      'If your phone is set to less motion, the app asks whether you want a full spin, a gentle one or none.',
+      'Tapping Spin twice no longer skips the spin. You can also tap the wheel itself.',
+      'New Help menu with the walkthrough, What\u2019s new, install steps and feedback in one place.',
+      'One walkthrough now shows you the whole app.'
+    ] },
     { version: '1.0.0', date: 'December 25, 2026', items: [
       'Food Roulette has its own home on the web. Install it on your phone and use it without a signal.',
       'The wheel shows 12 even, numbered slices. You find out the food when it lands.',

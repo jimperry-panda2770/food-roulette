@@ -25,7 +25,7 @@ Change `version` and add a note at the top of the list in `version.js`. Phones t
 - `guides.js`: cooking directions, times and the words that match each food
 - `scanner.js`: reads barcodes on phones that can't do it by themselves
 - `sw.js`: opens the app without a signal and handles updates
-- `manifest.webmanifest`, `icon-192.png`, `icon-512.png`: Home Screen install
+- `manifest.webmanifest`, the `icon-` files: Home Screen install
 
 ## Credits
 
