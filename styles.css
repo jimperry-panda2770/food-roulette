@@ -173,3 +173,5 @@ details .in h2 { font-size: 1.05rem; }
 .stopped h1 { font-size: 2.6rem; }
 .menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; } html[data-text=xl] .menu { grid-template-columns: minmax(0, 1fr); }
 #sheet > .btn.big { margin-right: 0; }
+nav.tabs .has span:first-child { position: relative; background: #ffe08a; color: #2b1030; border-radius: 4px; box-shadow: 0 0 0 4px #ffe08a; }
+nav.tabs .has span:first-child::after { content: ''; position: absolute; top: -.75rem; right: -.55rem; width: .75rem; height: .75rem; border-radius: 50%; background: #c42b14; border: 2px solid var(--paper); }
