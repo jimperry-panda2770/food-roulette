@@ -3,13 +3,16 @@
 self.APP = {
   id: 'food-roulette',
   name: 'Food Roulette',
-  version: '2.3.1',
+  version: '2.3.2',
   url: 'https://jimperry-panda2770.github.io/food-roulette/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
   // The page that lists all the apps. Credits links to it.
   more: 'https://jimperry-panda2770.github.io/app-list/',
   notes: [
+    { version: '2.3.2', date: 'December 26, 2026', main: 'A clearer read aloud button.', items: [
+      'The read aloud button is now a letter A with sound waves, so it doesn\u2019t look like a volume switch.'
+    ] },
     { version: '2.3.1', date: 'December 26, 2026', main: 'Search your shopping list.', items: [
       'With more than five things on your shopping list, a search box helps you find one.'
     ] },
