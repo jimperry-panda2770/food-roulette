@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Food Roulette</title>
+<meta name="claude:search" content="An app that picks what to eat. A person scans food barcodes or types in food and leftovers, taps Spin, and a wheel of 12 numbered slices lands on one food with cooking steps, times and a timer. Includes a shopping list and a count of past picks, with six color themes.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Can't decide what to eat? Spin.">
+<meta name="theme-color" content="#3b1236">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="update" role="status"></div>
+<div id="timer" role="region" aria-label="Kitchen timer"></div>
+<div id="app"><p class="loading">Opening Food Roulette…</p></div>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<dialog id="tour" aria-labelledby="tour-title"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="say" class="sr" role="status" aria-live="assertive"></div>
+<noscript>Food Roulette needs JavaScript turned on.</noscript>
+<script src="version.js"></script>
+<script src="guides.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

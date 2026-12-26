@@ -1,0 +1,16 @@
+// The ONE file to change for every update: bump "version" and add a note at the TOP of the list.
+// People see the newest notes when an update is ready, and the whole list in Settings under What's new.
+self.APP = {
+  id: 'food-roulette',
+  version: '1.0.0',
+  feedback: 'https://github.com/jimperry-panda2770/food-roulette/issues/new',
+  notes: [
+    { version: '1.0.0', date: 'December 25, 2026', items: [
+      'Food Roulette has its own home on the web. Install it on your phone and use it without a signal.',
+      'The wheel shows 12 even, numbered slices. You find out the food when it lands.',
+      'Six color themes, including Fantastic, plus light, dark and high contrast.',
+      'Cooking steps with times, timers and a read aloud button.',
+      'Barcode scanning, leftovers, a shopping list and a count of what you pick most.'
+    ] }
+  ]
+};
