@@ -238,3 +238,5 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 :is(html[data-text=xl], html[data-text=xxl]) .bar2 { flex-wrap: wrap; gap: 0 1rem; } .hd { flex: none; }
 :is(html[data-text=xl], html[data-text=xxl]) header.top b { font-size: 1.15rem; white-space: nowrap; } html[data-text=xxl] header.top b { font-size: 1rem; }
 [hidden] { display: none !important; }
+#sheet .foot:empty { display: none; }
+.got { padding-block: .5rem; border-bottom: 1px solid var(--rule); } .got .check { margin-top: .4rem; }

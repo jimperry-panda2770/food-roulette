@@ -8,12 +8,12 @@ const app = $('#app'), sheet = $('#sheet'), tour = $('#tour');
 
 /* ---------- Small helpers ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const newId = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 const iso = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const noon = d => new Date(d + 'T12:00:00');
 const ageOf = d => Math.max(0, Math.round((noon(iso()) - noon(d)) / 864e5));
 const day = d => { const n = ageOf(d); return n === 0 ? 'today' : n === 1 ? 'yesterday' : noon(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
-const ICONS = { aloud: 'M14.6 2.08a1 1 0 0 1 1.32-.49c.26.14 0 0 0 0h.01l.02.02.3.16q.31.15.8.49c.65.43 1.5 1.1 2.32 2.01A10.8 10.8 0 0 1 22 13.13a1 1 0 0 1-1.98-.26 8.8 8.8 0 0 0-2.13-7.27 10 10 0 0 0-2.8-2.19 1 1 0 0 1-.49-1.33M9.92 4.63a1 1 0 0 0-1.86 0l-5.5 14a1 1 0 0 0 1.86.74L6.15 15h5.7l1.72 4.37a1 1 0 0 0 1.86-.74zM11.07 13H6.93L9 7.73zm4.38-7.4a1 1 0 0 0-.9 1.8c.3.14.8.57 1.23 1.26.42.67.72 1.48.72 2.34a1 1 0 0 0 2 0c0-1.31-.45-2.5-1.03-3.41a5.6 5.6 0 0 0-2.02-1.98', speak: 'M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4 4 0 0 1 0 6M18 6.500a7.5 7.5 0 0 1 0 11', stop: 'M7 7h10v10H7z', share: 'M12 15V3m0 0L8 7m4-4l4 4M7 11H5v10h14V11h-2', spin: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4', foods: 'M4 11h16a8 8 0 0 1-16 0zM8 7c0-1.5 1.5-1.5 1.5-3M13 7c0-1.5 1.5-1.5 1.5-3M8 21h8', plus: 'M12 5v14M5 12h14', shop: 'M3 4h2.5l2 11h10.500l2-8H6.5M9 19.5h.1M16.5 19.5h.1', more: 'M5 12h.1M12 12h.1M19 12h.1', dots: 'M12 5h.1M12 12h.1M12 19h.1',
+const ICONS = { apps: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', info: 'M12 2.8a9.2 9.2 0 1 0 0 18.4a9.2 9.2 0 1 0 0-18.4M12 11v6M12 7.200v.1', aloud: 'M14.6 2.08a1 1 0 0 1 1.32-.49c.26.14 0 0 0 0h.01l.02.02.3.16q.31.15.8.49c.65.43 1.5 1.1 2.32 2.01A10.8 10.8 0 0 1 22 13.13a1 1 0 0 1-1.98-.26 8.8 8.8 0 0 0-2.13-7.27 10 10 0 0 0-2.8-2.19 1 1 0 0 1-.49-1.33M9.92 4.63a1 1 0 0 0-1.86 0l-5.5 14a1 1 0 0 0 1.86.74L6.15 15h5.7l1.72 4.37a1 1 0 0 0 1.86-.74zM11.07 13H6.93L9 7.73zm4.38-7.4a1 1 0 0 0-.9 1.8c.3.14.8.57 1.23 1.26.42.67.72 1.48.72 2.34a1 1 0 0 0 2 0c0-1.31-.45-2.5-1.03-3.41a5.6 5.6 0 0 0-2.02-1.98', speak: 'M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4 4 0 0 1 0 6M18 6.500a7.5 7.5 0 0 1 0 11', stop: 'M7 7h10v10H7z', share: 'M12 15V3m0 0L8 7m4-4l4 4M7 11H5v10h14V11h-2', spin: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4', foods: 'M4 11h16a8 8 0 0 1-16 0zM8 7c0-1.5 1.5-1.5 1.5-3M13 7c0-1.5 1.5-1.5 1.5-3M8 21h8', plus: 'M12 5v14M5 12h14', shop: 'M3 4h2.5l2 11h10.500l2-8H6.5M9 19.5h.1M16.5 19.5h.1', more: 'M5 12h.1M12 12h.1M19 12h.1', dots: 'M12 5h.1M12 12h.1M12 19h.1',
   help: 'M12 2.8a9.2 9.2 0 1 0 0 18.4a9.2 9.2 0 1 0 0-18.4M9.3 9.4a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1-1.4 2M12 17v.1', feedback: 'M4 4h16v12h-9l-5 4v-4h-2z', scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M11 8v8M14 8v8M16.5 8v8', pen: 'M4 20l1-5L16 4l4 4L9 19z', box: 'M5 9h14l-1 11H6zM4 6h16v3H4zM9 13h6', star: 'M12 3l2.7 5.8l6.3.8l-4.600 4.300l1.200 6.300L12 17l-5.600 3.200l1.200-6.300L3 9.600l6.300-.8z', gear: 'M12 8.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
   news: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', phone: 'M7 2h10v20H7zM11 18.500h2', heart: 'M12 20C2 13 5 5 9 5q2 0 3 2q1-2 3-2c4 0 7 8-3 15z', play: 'M7 4l13 8l-13 8z', check: 'M4 12l6 6L20 6', down: 'M6 9l6 6l6-6', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', note: 'M9 18V5h9v3H9M6.500 15.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5' };
 // The read aloud icon is from Fluent System Icons, copyright (c) Microsoft Corporation, used under the MIT License: https://github.com/microsoft/fluentui-system-icons
@@ -28,14 +28,15 @@ function toast(t) { const el = $('#toast'); el.textContent = t; clearTimeout(toa
 
 /* ---------- What is saved on this phone ---------- */
 const fresh = () => ({ v: 1, foods: [], picks: [], shop: [], ideas: [], names: {}, seen: {}, skip: { day: '', ids: [] },
-  settings: { days: 3, older: true, autoShop: true, nutrition: true, motion: 'phone', sound: false, text: 'normal', steps: 'one', look: 'diner', mode: 'phone', font: 'plain', contrast: false } });
+  settings: { days: 3, older: true, runOut: 'ask', nutrition: true, motion: 'phone', sound: false, text: 'normal', steps: 'one', look: 'diner', mode: 'phone', font: 'plain', contrast: false } });
 // Each look has the wheel's colors, in order around the wheel. The rest of its colors are in styles.css.
 const LOOKS = {
-  diner: ['Diner', ['#c42b14', '#ffffff', '#ff9f1c']], ocean: ['Ocean', ['#0b5c86', '#bfe9f2', '#ffb347']], garden: ['Garden', ['#2f6b3a', '#f3e08a', '#d9653b']],
-  berry: ['Berry', ['#8a1d5c', '#ffd0e4', '#ef7d3c']], stone: ['Stone', ['#4d5358', '#e3e1dc', '#9aa3a8']],
+  diner: ['Diner', ['#c42b14', '#ffffff', '#ff9f1c', '#1f6f78', '#ffe3a3', '#6b2a4a']], ocean: ['Ocean', ['#0b5c86', '#bfe9f2', '#ffb347', '#14857d', '#fff6dc', '#d9604c']], garden: ['Garden', ['#2f6b3a', '#f3e08a', '#d9653b', '#8cc071', '#7b4a8a', '#fff6e0']],
+  berry: ['Berry', ['#8a1d5c', '#ffd0e4', '#ef7d3c', '#5b3a8c', '#fff3c4', '#d6457f']], stone: ['Stone', ['#4d5358', '#e3e1dc', '#9aa3a8', '#26343d', '#cdbb9d', '#6d8796']],
   // Rainbow stripes, alternating with the arrow colors of the progress flag.
   fantastic: ['Fantastic', ['#e40303', '#ffffff', '#ff8c00', '#ffafc8', '#ffed00', '#74d7ee', '#008026', '#613915', '#004dff', '#000000', '#750787', '#ffffff']]
 };
+const RUNOUT = { ask: 'Ask me', auto: 'Add it to my list', off: 'Do nothing' };
 const TEXTS = { normal: 'Normal', large: 'Large', xl: 'Larger', xxl: 'Largest' };
 const NUT = { cal: ['Calories', ''], protein: ['Protein', 'g'], carbs: ['Carbs', 'g'], sugar: ['Sugar', 'g'], fat: ['Fat', 'g'], fiber: ['Fiber', 'g'], sodium: ['Sodium', 'mg'] };
 function cleanNut(n) { // keeps only real numbers
@@ -62,6 +63,7 @@ function applyLook() {
 function tidy(x) {
   const f = fresh(), d = Object.assign(f, x, { settings: Object.assign(f.settings, x?.settings) });
   for (const k of ['foods', 'picks', 'shop', 'ideas']) d[k] = (Array.isArray(d[k]) ? d[k] : []).filter(r => r && typeof r === 'object' && r.id).map(r => ({ ...r, id: String(r.id).replace(/[^\w-]/g, '') }));
+  if (!x?.settings?.runOut && x?.settings?.autoShop === false) d.settings.runOut = 'off'; if (!Object.hasOwn(RUNOUT, d.settings.runOut)) d.settings.runOut = 'ask'; delete d.settings.autoShop;
   d.foods = d.foods.filter(r => r.name).map(r => ({ ...r, name: String(r.name), qty: r.qty === null ? null : clamp(Math.round(+r.qty) || 0, 0, 99),
     kind: r.kind === 'leftover' ? 'leftover' : 'food', effort: ['ready', 'quick', 'cook'].includes(r.effort) ? r.effort : 'ready', when: ['any', 'meal', 'snack'].includes(r.when) ? r.when : 'any', steps: Array.isArray(r.steps) && !(r.sample && r.steps[0] === 'Put bread in the toaster.') ? r.steps.map(String) : [], made: /^\d{4}-\d\d-\d\d$/.test(r.made) ? r.made : iso() }));
   d.foods.forEach(f => { f.nut = cleanNut(f.nut); f.pkg = cleanPkg(f.pkg); f.stepsFrom = FROM(f); f.maker = webLink(f.maker); f.noDirs = f.noDirs === true; });
@@ -172,7 +174,7 @@ function foodMenu(f) {
   rows.push(line('pen', 'Edit', 'edit', f.id));
   if (!l) rows.push(line('news', D.settings.nutrition ? 'Nutrition and package' : 'Package details', 'info', f.id), line('scan', FROM(f) === 'package' ? 'Snap the directions again' : 'Snap the directions', 'snap', f.id, '', 'data-kind="steps"'));
   if (FROM(f)) rows.push(line('news', 'Use the app\'s directions', 'appsteps', f.id));
-  if (!l && f.qty !== 0) rows.push(line('shop', `Ran out${D.settings.autoShop ? ': add to shopping' : ''}`, 'ranout', f.id));
+  if (!l && f.qty !== 0) rows.push(line('shop', 'Ran out', 'ranout', f.id));
   if (l && !tooOld(f)) rows.push(line('trash', 'Throw out', 'toss', f.id));
   open(f.name, `<p class="soft">${f.sample ? 'An example. ' : ''}${pickedText(f.name)}</p><div class="lines">${rows.join('')}</div>`);
 }
@@ -308,26 +310,40 @@ function aloud(b) {
 }
 
 /* ---------- Kitchen timer: one at a time, and it keeps going when the steps are closed ---------- */
-let clock = null, awake = null;
+let clock = null, awake = null, rings = [];
 const mmss = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
 function startTimer(b) {
   stopTimer();
   try { audio ||= new AudioContext(); audio.resume(); } catch { /* it will only show and buzz */ }
   clock = { name: b.dataset.name, sec: +b.dataset.sec, key: b.dataset.key, end: Date.now() + b.dataset.sec * 1000, btn: b, tick: setInterval(tickTimer, 250) };
+  if (!D.seen.timer) { D.seen.timer = true; save(); toast('Keep the app open so the timer can ring.'); }
+  showTimer(); say(`Timer started, ${spell(clock.sec).replace('-', ' ')}`);
+}
+function showTimer() {
+  store.set('clock', { name: clock.name, sec: clock.sec, key: clock.key, end: clock.end });
   navigator.wakeLock?.request('screen').then(w => { if (clock) awake = w; else w.release(); }).catch(() => {});
   $('#timer').innerHTML = '<span><b></b> <span id="tleft"></span></span><button class="btn" data-do="stoptimer">Stop timer</button>';
-  $('#timer b').textContent = clock.name; say(`Timer started, ${spell(clock.sec).replace('-', ' ')}`); tickTimer();
+  $('#timer b').textContent = clock.name; tickTimer();
+}
+// A web app can't ring while it's closed. So when it opens again, it picks up the timer where it is, or says when it ended.
+function wakeTimer() {
+  const c = store.get('clock'); if (!c || !(c.sec > 0) || !(c.end > Date.now() - 36e5) || c.end > Date.now() + c.sec * 1000 + 1000) return store.set('clock', null);
+  clock = { name: String(c.name), sec: +c.sec, key: String(c.key), end: +c.end, btn: null, tick: setInterval(tickTimer, 250) }; showTimer();
 }
 function tickTimer() {
-  const n = Math.max(0, Math.ceil((clock.end - Date.now()) / 1000));
-  $('#tleft').textContent = n ? mmss(n) + ' left' : 'Time\'s up!';
+  const n = Math.max(0, Math.ceil((clock.end - Date.now()) / 1000)), ago = Math.floor((Date.now() - clock.end) / 60000);
+  $('#tleft').textContent = n ? mmss(n) + ' left' : ago > 0 ? `Time's up! It ended ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago.` : 'Time\'s up!';
   clockLine(n); if (clock.btn?.isConnected) clock.btn.textContent = n ? `${mmss(n)} left. Tap to stop` : 'Time\'s up! Start again';
   if (n) return;
-  clearInterval(clock.tick); const c = clock; clock = null; awake?.release().catch(() => {}); awake = null;
-  $('#timer button').textContent = 'OK'; say(`Time's up for ${c.name}`); navigator.vibrate?.([400, 200, 400, 200, 400]);
-  [0, 900, 1800].forEach(t => setTimeout(() => ding(true), t));
+  clearInterval(clock.tick); const c = clock; clock = null; store.set('clock', null);
+  $('#timer button').textContent = 'OK'; say(`Time's up for ${c.name}`);
+  // Three rings, a pause just as long, and again, three times over. OK stops it.
+  for (let k = 0; k < 3; k++) { rings.push(setTimeout(() => navigator.vibrate?.([400, 500, 400, 500, 400]), k * 5400)); for (let i = 0; i < 3; i++) rings.push(setTimeout(() => ding(true), k * 5400 + i * 900)); }
+  rings.push(setTimeout(() => { awake?.release().catch(() => {}); awake = null; }, 14000));
 }
 function stopTimer() {
+  if (rings.length) { rings.forEach(clearTimeout); rings = []; navigator.vibrate?.(0); awake?.release().catch(() => {}); awake = null; }
+  store.set('clock', null);
   if (clock) { clearInterval(clock.tick); if (clock.btn?.isConnected) clock.btn.textContent = `Start ${spell(clock.sec)} timer`; clock = null; awake?.release().catch(() => {}); awake = null; }
   $('#timer').innerHTML = ''; const c = $('#clockline'); if (c) c.hidden = true;
 }
@@ -377,7 +393,7 @@ const go = t => { if (spinning) return; tab = t; seek = ''; landed = null; lastT
 
 // One even slice for each food that can come up, with nothing written on it. The food is a surprise until it lands.
 const pt = (a, r) => { const x = (a - 90) * Math.PI / 180; return (r * Math.cos(x)).toFixed(2) + ' ' + (r * Math.sin(x)).toFixed(2); };
-const GRAYS = ['#000000', '#ffffff', '#8a8a8a'];
+const GRAYS = ['#000000', '#ffffff', '#8a8a8a', '#3d3d3d', '#d0d0d0', '#666666'];
 // The last slice sits beside the first, so it takes another color when the two would match.
 const sliceColor = (c, i, n) => c[i === n - 1 && i && i % c.length === 0 ? (c.length > 3 ? 2 : 1) : i % c.length];
 function wheel() {
@@ -427,9 +443,10 @@ const SCREENS = {
     const q = same(seek), rows = D.shop.filter(x => !q || same(x.name).includes(q));
     return `<div class="bar2">${title('Shopping', true)}${D.shop.length ? '<button class="link" data-do="copyshop">Send the list</button>' : ''}</div>
     <form id="shopform" class="inline"><label class="sr" for="need">Add something to buy</label><input id="need" name="need" maxlength="60" autocomplete="off" placeholder="Add something to buy" required><button class="btn main" type="submit">Add</button></form>
+    ${D.shop.length > 1 && !seek ? '<button class="btn" data-do="boughtall">Bought everything</button>' : ''}
     ${D.shop.length > 5 || seek ? `<label class="sr" for="seek">Search your shopping list</label><input id="seek" type="search" autocomplete="off" placeholder="Search your list" value="${esc(seek)}">` : ''}
     ${rows.length ? `<ul class="ledger rows">${rows.map(x => pickRow(`<h2>${esc(x.name)}</h2>`, byId(x.foodId)?.qty === 0 ? 'Ran out' : 'Added by you', `<button class="btn" data-do="bought" data-id="${x.id}" aria-label="Bought it: ${esc(x.name)}">Bought it</button>`, dotsBtn('shopmenu', x.id, x.name))).join('')}</ul>`
-    : `<p class="empty">${seek ? 'Nothing on the list matches that.' : `Nothing to buy. ${D.settings.autoShop ? 'When a food runs out, it shows up here.' : ''}`}</p>`}`;
+    : `<p class="empty">${seek ? 'Nothing on the list matches that.' : `Nothing to buy. ${D.settings.runOut === 'ask' ? 'When a food runs out, the app asks if you want it here.' : D.settings.runOut === 'auto' ? 'When a food runs out, it shows up here.' : ''}`}</p>`}`;
   },
   picks() {
     const from = period === 'all' ? 0 : Date.now() - period * 864e5, list = D.picks.filter(p => new Date(p.at) >= from), g = {};
@@ -450,14 +467,14 @@ const SET = {
   text: { icon: 'pen', name: 'Text', now: () => TEXTS[D.settings.text], html: () => textPick('set-') },
   sound: { icon: 'note', name: 'Sound and motion', now: () => D.settings.sound ? 'Sound on' : 'Sound off', html: () => `${check('sound', 'Sound', 'Clicks and a ding when you spin. Kitchen timers always ring.')}<fieldset><legend>Wheel motion</legend>${radios('set-motion', MOTION, D.settings.motion)}</fieldset>` },
   left: { icon: 'box', name: 'Leftovers', now: () => D.settings.days + (D.settings.days === 1 ? ' day' : ' days'), html: () => `<div><label for="days">Keep leftovers on the wheel for</label><select id="days">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === D.settings.days ? 'selected' : ''}>${n} ${n === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="hint">USDA advice is 3 to 4 days in the fridge, so 4 is the most you can set.</span></div>${check('older', 'Older leftovers come up more often', 'So less gets wasted. Every food still gets one even slice.')}` },
-  shop: { icon: 'shop', name: 'Shopping list', now: () => D.settings.autoShop ? 'Automatic' : 'By hand', html: () => check('autoShop', 'Add a food to the list when it runs out', 'Leftovers are never added.') },
+  shop: { icon: 'shop', name: 'Shopping list', now: () => RUNOUT[D.settings.runOut], html: () => `<fieldset><legend>When a food runs out</legend>${radios('set-runOut', RUNOUT, D.settings.runOut)}<span class="hint">Leftovers are never added.</span></fieldset>` },
   nut: { icon: 'news', name: 'Nutrition', now: () => D.settings.nutrition ? 'Showing' : 'Hidden', html: () => check('nutrition', 'Show nutrition facts', 'They\'re behind the three dots on a food. They never show on the wheel.') },
   samples: { icon: 'foods', name: 'Examples', now: () => hasSamples() ? 'Loaded' : 'Removed', html: () => `<p>Made-up foods, picks and a shopping item to try the app with. Edit an example to keep it as your own.</p><div class="row"><button class="btn" data-do="loadsamples">${hasSamples() ? 'Reset the examples' : 'Add examples'}</button>${hasSamples() ? '<button class="btn" data-do="clearsamples">Remove the examples</button>' : ''}</div>` },
   tour: { icon: 'play', name: 'Setup and walkthroughs', now: () => '', html: () => `<div class="lines">${line('gear', 'Setup wizard', 'wizard')}${Object.keys(TOURS).map(k => line('play', TOURS[k].name, 'tour', k)).join('')}</div>` },
   back: { icon: 'phone', name: 'Backup and erase', now: () => '', html: () => `<p>Your foods and picks are only on this phone. Save a backup now and then, or to move to a new phone. Package photos aren't in the backup, but the directions read from them are.</p><button class="btn" data-do="backup">Save a backup file</button><div><label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json,application/json"></div><h3>Start over</h3><p>Removes every food, pick, list and setting from this phone.</p><button class="btn danger" data-do="erase">Erase everything</button>` }
 };
 const setSheet = k => open(SET[k].name, SET[k].html(), null, 'Done');
-const moreSheet = () => open('More', `<div class="lines">${line('star', 'My picks', 'tab', 'picks')}${line('gear', 'Settings', 'tab', 'settings')}${line('play', 'Walkthrough', 'tour', 'all')}${line('news', 'What\'s new', 'news', '', 'Version ' + VERSION)}${line('share', 'Share this app', 'share')}${installed() ? '' : line('phone', 'Put it on your phone', 'setup')}${line('feedback', 'Feedback and rating', 'feedback')}${line('heart', 'Credits', 'credits')}</div>`);
+const moreSheet = () => open('More', `<div class="lines">${line('star', 'My picks', 'tab', 'picks')}${line('gear', 'Settings', 'tab', 'settings')}${line('play', 'Walkthrough', 'tour', 'all')}${line('news', 'What\'s new', 'news', '', 'Version ' + VERSION)}${line('share', 'Share this app', 'share')}${installed() ? '' : line('phone', 'Put it on your phone', 'setup')}${line('feedback', 'Feedback and rating', 'feedback')}${APP.more ? line('apps', 'More of our apps', 'apps') : ''}${line('info', 'About this app', 'credits')}</div>`);
 const addSheet = (good = '') => open('Add food', `${good ? `<p class="good" role="status">${esc(good)}</p>` : ''}<form id="quickform"><div><label for="have">Type what you have</label><input id="have" name="have" maxlength="60" autocomplete="off" required></div><div class="pair"><button class="btn main" type="submit" value="leftover">Add as leftovers</button><button class="btn" type="submit" value="food">Add as a food</button></div></form>
   <div class="tiles"><button class="btn" data-do="scan">${icon('scan')}Scan a barcode</button><button class="btn" data-do="add" data-id="leftover">${icon('box')}Leftovers from another day</button></div><button class="link" data-do="add" data-id="food">Add a food with more details</button>`);
 function filterSheet() {
@@ -558,16 +575,26 @@ function eatSheet(f) {
   open(`Have ${f.name}?`, `<form><p style="font-size:1.15rem"><b>${pickedText(f.name)}</b></p>${f.qty === null ? '' : `<p>${f.qty} left now. This uses one.</p>`}<button class="btn main big" type="submit">Yes, I'm having this</button></form>`, () => {
     const before = f.qty, pick = { id: newId(), sample: !!f.sample, foodId: f.id, name: f.name, at: new Date().toISOString() };
     D.picks.push(pick); if (f.qty !== null) f.qty = Math.max(0, f.qty - 1);
-    let listed = false; if (f.qty === 0 && D.settings.autoShop) listed = toShop(f);
+    const was = f.wasUncounted, list = { on: false };
     save(); landed = null; spins = 0; seenNow = [];
     const n = picksOf(f.name).length;
-    doneSheet.undo = () => { D.picks = D.picks.filter(p => p !== pick && p.id !== pick.id); const x = byId(f.id); if (x) x.qty = before; if (listed) D.shop = D.shop.filter(s => s.foodId !== f.id); save(); close(); draw('h1'); toast('Undone.'); };
-    doneSheet(f, n, listed);
+    doneSheet.undo = () => { D.picks = D.picks.filter(p => p !== pick && p.id !== pick.id); const x = byId(f.id); if (x) { x.qty = before; if (was === undefined) delete x.wasUncounted; } if (list.on) D.shop = D.shop.filter(s => s.foodId !== f.id); save(); close(); draw('h1'); toast('Undone.'); };
+    doneSheet.list = list; doneSheet.n = n;
+    if (f.qty === 0) askShop(f, on => { list.on = on; doneSheet(f, n, on); }); else doneSheet(f, n, false);
   }, 'Go back');
+}
+// A food just ran out. Asks once, or does what Settings says, then carries on with whether it went on the list.
+function askShop(f, then) {
+  const mode = D.settings.runOut;
+  if (left(f) || mode === 'off' || D.shop.some(x => same(x.name) === same(f.name))) return then(false);
+  const add = () => { const on = toShop(f); save(); return on; };
+  if (mode === 'auto') return then(add());
+  open(`That was the last of the ${f.name}`, '<p style="font-size:1.15rem"><b>Add it to your shopping list?</b></p><button class="btn main big" type="button" data-do="shopyes">Yes, add it</button><button class="btn big" type="button" data-do="shopno">No thanks</button>', null, '');
+  const answer = yes => { onClose = null; then(yes && add()); }; askShop.answer = answer; onClose = () => answer(false);
 }
 function doneSheet(f, n, listed) {
   lastTap = null; stepAt = 0;
-  open(`${f.name} it is`, `<p><b>Picked ${times(n)} so far.</b> ${f.qty === null ? '' : f.qty ? `${f.qty} left.` : `That was the last one.${listed ? ' It\'s on your shopping list.' : ''}`} <button class="link inline" data-do="undoeat">Undo</button></p>
+  open(`${f.name} it is`, `<p><b>Picked ${times(n)} so far.</b> ${f.qty === null ? '' : f.qty ? `${f.qty} left.` : `That was the last one.${listed ? ' It\'s on your shopping list.' : ''}`} <button class="link inline" data-do="undoeat">Undo</button>${f.qty === null ? ` <button class="link inline" data-do="lastone" data-id="${f.id}">That was the last of it</button>` : ''}</p>
   <div id="how" data-id="${f.id}">${howHtml(f)}</div>`, null, 'Close', 'tall');
   onClose = () => draw('h1');
 }
@@ -610,6 +637,23 @@ function restockSheet(f, shopId) {
     if (left(f)) f.made = iso();
     D.shop = D.shop.filter(s => s.id !== shopId && s.foodId !== f.id && same(s.name) !== same(f.name)); landed = null; save(); draw();
     if (again) scanSheet(); else close(); toast(`${f.name}: ${amount(f)}.`);
+  }, 'Cancel');
+}
+
+const foodOf = s => byId(s.foodId) || D.foods.find(x => !left(x) && same(x.name) === same(s.name));
+// The whole shopping list at once: how many of each, then back on the wheel. Anything left at 0 stays on the list.
+function boughtAllSheet() {
+  const all = D.shop.map(s => ({ s, f: foodOf(s) })), loose = f => f && (f.qty === null || (f.wasUncounted && f.qty === 0));
+  open('Bought everything', `<form><p>Set how many you got of each. Use 0 for anything you didn't get, and it stays on the list.</p>${all.map(({ s, f }, i) => `<div class="got">${loose(f) ? `<label class="check"><input type="checkbox" name="g${i}" checked><span>${esc(s.name)}<span class="hint">Not counted. Untick it if you didn't get it.</span></span></label>` : stepper('n' + i, esc(s.name), 1, f?.qty ? `You have ${f.qty} now.` : '')}${f ? '' : `<label class="check"><input type="checkbox" name="w${i}" checked><span>Put it on the wheel<span class="hint">Untick for things you don't eat, like soap.</span></span></label>`}</div>`).join('')}<p class="error" role="alert"></p><button class="btn main big" type="submit">Add it all</button></form>`, d => {
+    const n = all.map(({ f }, i) => loose(f) ? (d.get('g' + i) ? 1 : 0) : d.get('n' + i) === '' ? NaN : +d.get('n' + i)); if (n.some(x => !Number.isInteger(x) || x < 0 || x > 99)) throw 'Use whole numbers from 0 to 99.';
+    const done = new Set(); all.forEach(({ s, f }, i) => {
+      if (!n[i]) return; done.add(s.id);
+      if (loose(f)) { f.qty = null; delete f.wasUncounted; f.paused = false; }
+      else if (f) { f.qty = Math.min(99, f.qty + n[i]); f.paused = false; }
+      else if (d.get('w' + i)) D.foods.push({ id: newId(), kind: 'food', name: s.name, brand: '', code: '', qty: n[i], effort: guessEffort(s.name, 'food'), when: 'any', steps: [], made: iso(), where: 'fridge', paused: false });
+    });
+    D.shop = D.shop.filter(s => !done.has(s.id)); landed = null; close(); later('h1');
+    toast(done.size ? `${done.size} ${done.size === 1 ? 'thing' : 'things'} bought.${D.shop.length ? ` ${D.shop.length} still on the list.` : ' Your list is empty.'}` : 'Nothing changed.');
   }, 'Cancel');
 }
 
@@ -716,12 +760,12 @@ function wizard(n = 0) {
   const P = [
     ['Welcome to Food Roulette', `<p>Hungry, but can't decide? Tap Spin and the app picks one food you already have, then shows you how to make it.</p><ul class="tips"><li>Less deciding when you're already tired or hungry.</li><li>Leftovers get eaten before they go bad.</li><li>You find out what you really like over time.</li></ul>`, 'Set it up'],
     ['What do you have right now?', `<p>Tap any that are in your kitchen. You can scan packages and add leftovers after this.</p><fieldset><legend class="sr">Common foods</legend><div class="choices">${have.map(c => `<label><input type="checkbox" name="food" value="${c[0]}">${c[0]}</label>`).join('')}</div></fieldset><p class="hint">These aren't counted. When one is gone, tap Ran out.</p>`, 'Next'],
-    ['Leftovers and shopping', `<div><label for="w-days">Keep leftovers on the wheel for</label><select id="w-days" name="days">${[1, 2, 3, 4].map(d => `<option value="${d}" ${d === s.days ? 'selected' : ''}>${d} ${d === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="hint">After that, the app says to throw them out.</span></div><label class="check"><input type="checkbox" name="autoShop" ${s.autoShop ? 'checked' : ''}><span>When a food runs out, put it on my shopping list</span></label>`, 'Next'],
+    ['Leftovers and shopping', `<div><label for="w-days">Keep leftovers on the wheel for</label><select id="w-days" name="days">${[1, 2, 3, 4].map(d => `<option value="${d}" ${d === s.days ? 'selected' : ''}>${d} ${d === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="hint">After that, the app says to throw them out.</span></div><fieldset><legend>When a food runs out</legend>${radios('runOut', RUNOUT, s.runOut)}<span class="hint">This is for your shopping list.</span></fieldset>`, 'Next'],
     ['Pick your colors', `<p>Tap one to see it. You can change it any time in Settings.</p>${themePick('set-')}`, 'Next'],
     ['Make it comfortable', `${textPick('set-')}<fieldset><legend>Wheel motion</legend>${radios('motion', MOTION, s.motion)}</fieldset><label class="check"><input type="checkbox" name="sound" ${s.sound ? 'checked' : ''}><span>Play sounds when the wheel spins</span></label>`, 'Finish']][n];
   open(P[0], `${bar}<form>${P[1]}<button class="btn main big" type="submit">${P[2]}</button>${n ? '<button class="btn" type="button" data-do="wizback">Back</button>' : ''}</form>`, d => {
     if (n === 1) d.getAll('food').forEach(x => { const c = COMMON.find(y => y[0] === x); D.foods.push({ id: newId(), kind: 'food', name: c[0], brand: '', code: '', qty: null, effort: c[1], when: 'any', steps: [], made: iso(), paused: false }); });
-    if (n === 2) { s.days = +d.get('days'); s.autoShop = !!d.get('autoShop'); }
+    if (n === 2) { s.days = +d.get('days'); s.runOut = d.get('runOut') || 'ask'; }
     if (n === 4) { s.motion = d.get('motion'); s.sound = !!d.get('sound'); }
     save(); if (n < end) return wizard(n + 1);
     close();
@@ -736,7 +780,7 @@ const TOURS = {
     ['.hero .btn.main', 'Tap Spin', 'The wheel stops on a slice, then shows you one food you already have. Spin again as often as you like.', 'spin'],
     ['nav [data-id=add]', 'Add food from anywhere', 'Type what you have, like last night\'s dinner, or scan a barcode. It goes on the wheel right away.', 'spin'],
     ['.ledger > :first-child, .empty', 'See what you have', 'Tap Eat to have something without spinning. The three dots hold the rest, like how to make it.', 'foods'],
-    ['#shopform', 'Never run out', 'When you eat the last one, it goes on your shopping list by itself.', 'shop'],
+    ['#shopform', 'Never run out', 'When you eat the last one, the app asks if you want it on your shopping list.', 'shop'],
     ['nav [data-id=more]', 'The rest is under More', 'My picks shows what you like most. Settings has themes, text size and sounds.', 'spin'],
     ['header .tools', 'Help is always here', 'The question mark has Help. The speech bubble is for feedback, and the music note turns sound on.', 'spin']] },
   spin: { name: 'Spinning', steps: [
@@ -774,9 +818,9 @@ tour.addEventListener('close', () => { hush(); const whole = T?.k === 'all'; if 
 
 /* ---------- Help ---------- */
 const HELP = {
-  spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, tap <b>Add</b> at the bottom, type it, then tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Add</b>, then <b>Leftovers from another day</b>.', 'The button under Spin narrows the wheel to meals, snacks or no cooking.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', 'Steps show one at a time. Tap <b>All steps</b> to see the whole list, and the app remembers which you like.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel has one even slice for each food that can come up. Add a food and it gains a slice. Run out, pause one or tap Not today and it loses one.', 'Slices are only colors. The food is a surprise until it lands, so there\'s nothing to worry over first, and no color is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
+  spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, tap <b>Add</b> at the bottom, type it, then tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Add</b>, then <b>Leftovers from another day</b>.', 'The button under Spin narrows the wheel to meals, snacks or no cooking.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', 'A timer rings three times, pauses, and does that three times in all. Tap <b>OK</b> to stop it. The app has to be open to ring. If you\'ll close it, set your phone\'s own timer too. When you open the app again, it shows the time left or when the timer ended.', 'Steps show one at a time. Tap <b>All steps</b> to see the whole list, and the app remembers which you like.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel has one even slice for each food that can come up. Add a food and it gains a slice. Run out, pause one or tap Not today and it loses one.', 'Slices are only colors. The food is a surprise until it lands, so there\'s nothing to worry over first, and no color is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
   foods: ['Foods', ['Tap <b>Eat</b> to have a food without spinning. Its <b>three dots</b> have how to make it, Edit, nutrition and the rest.', 'Scanned foods show whether cooking directions came with the barcode, under <b>Nutrition and package</b>. If none did, snap the package, or tap the link to look on the maker\'s page or the web.', 'Tap <b>Add</b>, then <b>Scan a barcode</b>, to add a package. The name is looked up online. If it isn\'t found, type it once and the app remembers.', 'Scan a food you already have to add more of it.', 'Behind the three dots, tap <b>Snap the directions</b> to use the package\'s own steps. Check the numbers before you save, because a photo can be misread. If the app closes partway, open it again and it picks up where you left off.', '<b>Nutrition and package</b> is there too. Nutrition comes from the barcode when it\'s on file, or you can snap the label.', 'It also shows allergens, storage and ingredients for scanned foods, when someone has filled them in. Always read the package if an allergy matters.', 'When leftovers need to be cleaned out of the fridge, <b>Foods</b> turns a sickly green with an exclamation mark at the bottom of the screen. Those leftovers are green at the top of this list.', 'Leftovers past your limit come off the wheel. Throw them out, even if they look fine.', 'If a food isn\'t worth counting, choose <b>Don\'t count this one</b> and tap <b>Ran out</b>, behind the three dots, when it\'s gone.', 'Open <b>Edit</b>, then <b>More choices</b>, to pick different directions, write your own steps or pause a food.', 'The app doesn\'t keep foods with allergens off the wheel, and it doesn\'t check package dates. Read the label.']],
-  shop: ['Shopping list', ['Foods land here when they run out. You can turn that off in Settings.', 'When there\'s something to buy, <b>Shopping</b> turns yellow with a red dot at the bottom of the screen.', 'Type anything else you need to buy. With more than five things on the list, a search box shows up too.', '<b>Bought it</b> asks how many you got and puts the food back on the wheel.', '<b>Send the list</b> shares it, or copies it for a message. The three dots remove one item.']],
+  shop: ['Shopping list', ['When a food runs out, the app asks if you want it on this list. Settings can add it by itself instead, or do nothing.', 'For a food that isn\'t counted, tap <b>That was the last of it</b> after you pick it, or <b>Ran out</b> behind its three dots.', 'When there\'s something to buy, <b>Shopping</b> turns yellow with a red dot at the bottom of the screen.', 'Type anything else you need to buy. With more than five things on the list, a search box shows up too.', '<b>Bought it</b> asks how many you got and puts the food back on the wheel.', '<b>Bought everything</b> does the whole list at once. Set how many you got of each, and leave 0 for anything you didn\'t get.', '<b>Send the list</b> shares it, or copies it for a message. The three dots remove one item.']],
   picks: ['My picks', ['Every time you confirm a food, it counts as one pick.', 'Longer bars are foods you pick more.', 'Leftovers with the same name are counted together.', '<b>See every pick</b> lets you remove one if you didn\'t eat it after all. That doesn\'t change how many you have left.']],
   settings: ['Settings', ['Tap a setting to open it. The word beside it shows how it\'s set now.', '<b>Colors</b> has six themes, light and dark, and high contrast. <b>Text</b> has four sizes and three kinds of lettering.', 'The <b>letter A with sound waves</b> reads a screen aloud in your phone\'s own voice. Tap it again to stop. To change the voice or speed, use your phone\'s text-to-speech settings.', '<b>Sound and motion</b> turns sound on, or stops the wheel from spinning.', '<b>Setup and walkthroughs</b> in Settings runs the setup wizard or any walkthrough again.', 'Open <b>Examples</b> to add or remove the made-up foods.', 'Save a backup file. Your foods are only on this phone, so clearing your browser data erases them.']],
   privacy: ['Privacy', ['Your foods, picks and photos stay on this phone. There are no accounts, ads or tracking.', 'When you scan a barcode, its number is sent to Open Food Facts to look up the food.', 'If you send feedback, it includes your stars, your comment and the app\'s version, but not your name or email.']],
@@ -785,7 +829,7 @@ const HELP = {
 function helpSheet(k) {
   const first = HELP[k] ? k : 'spin', topics = [first, ...Object.keys(HELP).filter(x => x !== first)];
   const list = topics.map((x, i) => `<details name="help"><summary>${HELP[x][0]}${i ? '' : ' (this screen)'}</summary><div class="in">${helpList(HELP[x][1])}${TOURS[x] ? `<button class="btn" data-do="tour" data-id="${x}">Walk me through it</button>` : ''}</div></details>`).join('');
-  open('Help', `<p class="soft">Version ${VERSION}</p><button class="btn main big" data-do="tour" data-id="all">Show me the walkthrough</button><label class="sr" for="hs">Search Help</label><input id="hs" type="search" autocomplete="off" placeholder="Search Help"><div id="hl">${list}</div><div class="menu" id="hm"><button class="btn" data-do="news">What's new</button><button class="btn" data-do="setup">Put it on your phone</button><button class="btn" data-do="feedback">Feedback</button><button class="btn" data-do="credits">Credits</button></div>`);
+  open('Help', `<p class="soft">Version ${VERSION}</p><button class="btn main big" data-do="tour" data-id="all">Show me the walkthrough</button><label class="sr" for="hs">Search Help</label><input id="hs" type="search" autocomplete="off" placeholder="Search Help"><div id="hl">${list}</div><div class="menu" id="hm"><button class="btn" data-do="news">What's new</button><button class="btn" data-do="setup">Put it on your phone</button><button class="btn" data-do="feedback">Feedback</button><button class="btn" data-do="credits">About this app</button></div>`);
   const plain = t => t.replace(/<[^>]+>/g, '').toLowerCase();
   $('#hs').oninput = e => {
     const q = same(e.target.value); $('#hm').hidden = !!q; if (!q) { $('#hl').innerHTML = list; return; }
@@ -867,15 +911,17 @@ const DO = {
   unskip: () => { D.skip = { day: '', ids: [] }; close(); later('h1'); }, clearfilters: () => { filter = { when: 'any', effort: 'any' }; D.skip = { day: '', ids: [] }; later('h1'); },
   scan: scanSheet, add: b => foodSheet(null, b.dataset.id), edit: b => foodSheet(byId(b.dataset.id)), restock: b => restockSheet(byId(b.dataset.id)),
   unpause: b => { byId(b.dataset.id).paused = false; close(); later('h1'); },
-  ranout: b => { const f = byId(b.dataset.id); f.wasUncounted = f.qty === null; f.qty = 0; close(); const l = D.settings.autoShop && toShop(f); later('h1'); toast(f.name + (l ? ' is on your shopping list.' : ' is marked out.')); },
+  ranout: b => { const f = byId(b.dataset.id); f.wasUncounted = f.qty === null; f.qty = 0; save(); askShop(f, on => { close(); later('h1'); toast(f.name + (on ? ' is on your shopping list.' : ' is marked out.')); }); },
+  lastone: b => { const f = byId(b.dataset.id); f.wasUncounted = true; f.qty = 0; save(); askShop(f, on => { doneSheet.list.on = on; doneSheet(f, doneSheet.n, on); }); },
+  shopyes: () => askShop.answer(true), shopno: () => askShop.answer(false), boughtall: () => boughtAllSheet(),
   toss: b => { const f = byId(b.dataset.id); ask(`Throw out ${f.name}?`, `It was made ${day(f.made)}. This takes it off your list. Your past picks stay.`, 'Yes, it\'s gone', () => { D.foods = D.foods.filter(x => x !== f); later('h1'); toast(f.name + ' is gone.'); }); },
   remove: b => { const f = byId(b.dataset.id); ask(`Remove ${f.name}?`, 'It comes off your list. Your past picks stay.', 'Remove', () => { D.foods = D.foods.filter(x => x !== f); if (!f.code) PR.photos.drop(f.id).catch(() => {}); landed = null; later('h1'); }, 'danger'); },
-  bought: b => { const s = D.shop.find(x => x.id === b.dataset.id), f = byId(s.foodId) || D.foods.find(x => !left(x) && same(x.name) === same(s.name));
+  bought: b => { const s = D.shop.find(x => x.id === b.dataset.id), f = foodOf(s);
     if (f?.wasUncounted && f.qty === 0) { close(); f.qty = null; delete f.wasUncounted; D.shop = D.shop.filter(x => x !== s); later('h1'); return toast(f.name + ' is back on the wheel.'); }
     f ? restockSheet(f, s.id) : foodSheet(null, 'food', { name: s.name }); },
   unshop: b => { close(); D.shop = D.shop.filter(x => x.id !== b.dataset.id); later('h1'); }, copyshop: () => send('Shopping list', D.shop.map(s => '- ' + s.name).join('\n')),
   unpick: b => { D.picks = D.picks.filter(p => p.id !== b.dataset.id); save(); draw(); historySheet(); }, undoeat: () => doneSheet.undo(),
-  help: b => helpSheet(b.dataset.id), news: () => newsSheet(), setup: installSheet, credits: () => open('Credits', creditsHtml()), feedback: feedbackSheet, share: shareSheet, sharelink: () => send('Food Roulette', 'Can\'t decide what to eat? Spin for it: ' + APP.url),
+  help: b => helpSheet(b.dataset.id), news: () => newsSheet(), setup: installSheet, credits: () => open('About this app', creditsHtml()), apps: () => { const a = document.createElement('a'); a.href = APP.more; a.target = '_blank'; a.rel = 'noopener'; a.click(); }, feedback: feedbackSheet, share: shareSheet, sharelink: () => send('Food Roulette', 'Can\'t decide what to eat? Spin for it: ' + APP.url),
   moresheet: moreSheet, addsheet: () => { if (!spinning) addSheet(); }, filtersheet: filterSheet, foodmenu: b => foodMenu(byId(b.dataset.id)), shopmenu: b => shopMenu(D.shop.find(x => x.id === b.dataset.id)), info: b => infoSheet(byId(b.dataset.id)), set: b => setSheet(b.dataset.id), history: historySheet,
   stepnext: () => { const f = byId($('#how').dataset.id); if (stepAt >= wayOf(f).steps.length - 1) return close(); stepAt++; drawHow('#stp'); }, stepback: () => { stepAt--; drawHow('#stp'); }, stepview: () => { D.settings.steps = D.settings.steps === 'all' ? 'one' : 'all'; save(); drawHow('[data-do=stepview]'); }, keepsamples: () => { D.seen.exnote = true; later('h1'); toast('You can remove them later in Settings.'); },
   tour: b => startTour(b.dataset.id), tournext: () => { if (T.last) tour.close(); else { T.i++; showTour(); } }, tourback: () => { T.i--; showTour(); }, tourend: () => tour.close(),
@@ -974,7 +1020,7 @@ function applyUpdate(b) { updating = true; b.disabled = true; b.textContent = 'U
 const localStorageHas = k => { try { return !!localStorage.getItem(k); } catch { return false; } };
 navigator.storage?.persist?.().catch(() => {});
 if (!D.seen.samples) { loadSamples(); save(); }
-draw(); startUpdates();
+draw(); wakeTimer(); startUpdates();
 if (!D.seen.wizard) wizard(0);
 else if (location.hash === '#scan') scanSheet(); else if (location.hash === '#leftovers') foodSheet(null, 'leftover'); else if (localStorageHas(PENDING)) resumeSnap(); else maybeTour('spin');
 if (location.hash) try { history.replaceState(null, '', location.pathname); } catch { /* fine */ }

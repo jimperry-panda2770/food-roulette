@@ -3,13 +3,23 @@
 self.APP = {
   id: 'food-roulette',
   name: 'Food Roulette',
-  version: '2.3.2',
+  version: '2.4.0',
   url: 'https://jimperry-panda2770.github.io/food-roulette/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
-  // The page that lists all the apps. Credits links to it.
+  // The page that lists all the apps. The menu and About this app link to it.
   more: 'https://jimperry-panda2770.github.io/app-list/',
   notes: [
+    { version: '2.4.0', date: 'December 26, 2026', main: 'Never run out: the app asks, and the whole list goes back at once.', items: [
+      'When you use the last of something, the app asks if you want it on your shopping list. In Settings, you can have it added by itself, or not at all.',
+      'For a food that isn’t counted, tap That was the last of it after you pick it.',
+      'Bought everything puts your whole shopping list back on the wheel at once. Set how many you got of each.',
+      'The timer rings three times, pauses, and does that three times in all, so you can hear it from another room. OK stops it.',
+      'If the app closes during a timer, it shows the time left, or when the timer ended, the next time you open it.',
+      'Six colors on the wheel in every theme.',
+      'More of our apps is now its own choice in the menu. It opens the list of all our apps.',
+      'Credits is now called About this app. It still shows who made it.'
+    ] },
     { version: '2.3.2', date: 'December 26, 2026', main: 'A clearer read aloud button.', items: [
       'The read aloud button is now a letter A with sound waves, so it doesn\u2019t look like a volume switch.'
     ] },
