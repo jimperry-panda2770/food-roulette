@@ -1,14 +1,14 @@
 // Reads photos of food packages on the phone itself. The photo is never sent anywhere.
-// The text reader (Tesseract) is downloaded the first time a photo is read, then kept by the browser.
+// The text reader (Tesseract) is downloaded the first time a photo is read, then kept on the phone.
 window.PackageReader = (() => {
-const CDN = 'https://cdn.jsdelivr.net/npm/';
-const PATHS = { workerPath: CDN + 'tesseract.js@7.0.0/dist/worker.min.js', corePath: CDN + 'tesseract.js-core@7.0.0', langPath: CDN + '@tesseract.js-data/eng@1.0.0/4.0.0_best_int' };
+const HERE = new URL('reader/', document.baseURI).href; // everything it needs is in this app's own folder
+const PATHS = { workerPath: HERE + 'worker.min.js', corePath: HERE.slice(0, -1), langPath: HERE.slice(0, -1), workerBlobURL: false };
 const NOLOAD = 'The text reader didn\'t load. Check your connection and try again.';
 let loading = null, tell = () => {};
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(NOLOAD)); }; document.head.append(s); });
 function start() {
   return loading ||= (async () => {
-    if (!window.Tesseract) await script(CDN + 'tesseract.js@7.0.0/dist/tesseract.min.js');
+    if (!window.Tesseract) await script(HERE + 'tesseract.min.js');
     let heard = Date.now(), timer;
     const slow = new Promise((_, no) => { timer = setInterval(() => { if (Date.now() - heard > 60000) no(new Error(NOLOAD)); }, 1000); });
     try {

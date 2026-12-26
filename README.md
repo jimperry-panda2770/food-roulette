@@ -25,6 +25,7 @@ Change `version` and add a note at the top of the list in `version.js`. Phones t
 - `guides.js`: cooking directions, times and the words that match each food
 - `label.js`: reads photos of cooking directions and nutrition labels, on the phone
 - `scanner.js`: reads barcodes on phones that can't do it by themselves
+- `reader/`: reads the words in package photos, on the phone
 - `sw.js`: opens the app without a signal and handles updates
 - `manifest.webmanifest`, the `icon-` files: Home Screen install
 
@@ -32,4 +33,4 @@ Change `version` and add a note at the top of the list in `version.js`. Phones t
 
 Made by Jim Perry and Claude, an AI made by Anthropic.
 
-Food names: Open Food Facts, under the Open Database License. Barcode reader: ZXing 0.21.3, MIT license. Photo reader: Tesseract.js 7.0.0, Apache 2.0, loaded from jsDelivr the first time it's used. Lettering: Atkinson Hyperlegible and Lexend, under the SIL Open Font License (`fonts-license.txt`). Cooking times are general. Follow the package if it says something different.
+Food names: Open Food Facts, under the Open Database License. Barcode reader: ZXing 0.21.3, MIT license. Photo reader: Tesseract.js 7.0.0, Apache 2.0, kept in the `reader` folder and downloaded the first time it's used. Lettering: Atkinson Hyperlegible and Lexend, under the SIL Open Font License (`fonts-license.txt`). Cooking times are general. Follow the package if it says something different.

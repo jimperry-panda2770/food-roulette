@@ -2,9 +2,16 @@
 // People see the newest notes when an update is ready, and the whole list in Settings under What's new.
 self.APP = {
   id: 'food-roulette',
-  version: '2.0.0',
+  version: '2.1.0',
   feedback: 'https://github.com/jimperry-panda2770/food-roulette/issues/new',
   notes: [
+    { version: '2.1.0', date: 'December 26, 2026', items: [
+      'The app now tells you when a scanned food has no cooking directions on file, right after the scan and under Nutrition and package.',
+      'When there are none, one tap snaps the package, and another opens the maker\u2019s page or a web search for the directions.',
+      'Foods you scanned before are checked again for directions the next time you scan them.',
+      'Search your foods by name or brand.',
+      'The photo reader now comes from the app itself. After your first photo, it works without a signal.'
+    ] },
     { version: '2.0.0', date: 'December 25, 2026', items: [
       'A new look: the menu at the bottom has icons, and Help, feedback and sound are icons at the top.',
       'Spin and its answer fit on one screen, with a bigger wheel.',
