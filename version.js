@@ -2,9 +2,12 @@
 // People see the newest notes when an update is ready, and the whole list in Settings under What's new.
 self.APP = {
   id: 'food-roulette',
-  version: '1.1.1',
+  version: '1.2.0',
   feedback: 'https://github.com/jimperry-panda2770/food-roulette/issues/new',
   notes: [
+    { version: '1.2.0', date: 'December 25, 2026', items: [
+      'Foods turns a sickly green when leftovers need to be cleaned out of the fridge. The ones to throw out are green at the top of the list.'
+    ] },
     { version: '1.1.1', date: 'December 25, 2026', items: [
       'Louder clicks while the wheel spins, and a louder ding when it lands.',
       'Shopping is highlighted when there is something on your list. The number is gone, so the word no longer moves.'

@@ -175,3 +175,6 @@ details .in h2 { font-size: 1.05rem; }
 #sheet > .btn.big { margin-right: 0; }
 nav.tabs .has span:first-child { position: relative; background: #ffe08a; color: #2b1030; border-radius: 4px; box-shadow: 0 0 0 4px #ffe08a; }
 nav.tabs .has span:first-child::after { content: ''; position: absolute; top: -.75rem; right: -.55rem; width: .75rem; height: .75rem; border-radius: 50%; background: #c42b14; border: 2px solid var(--paper); }
+nav.tabs .yuck span:first-child { background: #b9c42f; color: #1f2400; box-shadow: 0 0 0 4px #b9c42f; }
+nav.tabs .yuck span:first-child::after { content: '!'; top: -.95rem; right: -.8rem; width: 1.1rem; height: 1.1rem; background: #3f4a00; color: #fff; font-size: .75rem; font-weight: 800; line-height: calc(1.1rem - 4px); text-align: center; }
+.ledger > li.yuck { background: light-dark(#e3e88f, #434a0c); } .ledger > li.yuck .soft { color: var(--ink); }
