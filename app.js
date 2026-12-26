@@ -24,7 +24,7 @@ const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
 const same = s => String(s).trim().toLowerCase();
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const say = t => { $('#say').textContent = ''; setTimeout(() => { $('#say').textContent = t; }, 60); };
-function toast(t) { const el = $('#toast'); el.textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => { el.textContent = ''; }, 5000); }
+function toast(t) { if (Working.on) { Working.done(t); return; } const el = $('#toast'); el.textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => { el.textContent = ''; }, 5000); }
 
 /* ---------- What is saved on this phone ---------- */
 const fresh = () => ({ v: 1, foods: [], picks: [], shop: [], ideas: [], names: {}, seen: {}, skip: { day: '', ids: [] },
@@ -965,7 +965,7 @@ function feedbackSheet() {
     const box = store.get('outbox') || []; box.push({ app: APP.id, id: newId(), phone: phoneId(), version: APP.version, stars: stars === had ? 0 : stars, kind: comment ? d.get('kind') : 'Rating', comment, admin: false });
     if (!store.set('outbox', box.slice(-20))) throw 'This phone wouldn’t save it. Check that private browsing is off.';
     if (stars) store.set('stars', stars); D.ideas = []; save();
-    const go = $('.foot .main', sheet); go.disabled = true; go.textContent = 'Sending…'; const left = await sendBox(); close(); toast(left ? 'Saved. It will be sent later, by itself.' : 'Sent. Thank you!');
+    Working.show('Sending…'); const left = await sendBox(); close(); Working.done(left ? 'Saved. It will be sent later, by itself.' : 'Sent. Thank you!');
   }, 'Cancel');
   const f = $('form', sheet); f.addEventListener('input', e => { if (e.target.name === 'stars') $('output', f).textContent = WORDS5[e.target.value]; });
 }
@@ -1071,7 +1071,7 @@ document.addEventListener('submit', async e => {
   if (f.id === 'shopform') { const n = d.get('need').trim(); if (!n) return; if (D.shop.some(s => same(s.name) === same(n))) return toast(n + ' is already on the list.'); D.shop.push({ id: newId(), foodId: D.foods.find(x => !left(x) && same(x.name) === same(n))?.id || '', name: n }); seek = ''; later('#need'); return toast(n + ' added.'); }
   if (!submit) return;
   const er = f.querySelector('.error'); if (er) er.textContent = '';
-  try { await submit(d, f, e.submitter?.value === 'again'); } catch (x) { if (typeof x !== 'string') throw x; er.textContent = x; }
+  try { await Working.run('Saving…', () => submit(d, f, e.submitter?.value === 'again'), 120); } catch (x) { if (typeof x !== 'string') throw x; er.textContent = x; }
 });
 document.addEventListener('change', e => {
   const t = e.target, s = D.settings;
@@ -1126,10 +1126,11 @@ async function checkUpdate(asked) {
   if (!reg) { if (asked) toast('Updates work once the app is on its own web address.'); return; }
   if (!asked && Date.now() - checkedAt < 60000) return;
   checkedAt = Date.now(); sendBox();
-  try { await reg.update(); if (asked) toast(reg.installing || reg.waiting ? 'An update is on its way. Watch for the message at the top.' : 'You have the newest version.'); offerUpdate(); }
-  catch { if (asked) toast('Can\'t check right now. Try again when you\'re online.'); }
+  if (asked) Working.show('Checking for updates…');
+  try { await reg.update(); if (asked) Working.done(reg.installing || reg.waiting ? 'An update is on its way. Watch for the message at the top.' : 'You have the newest version.'); offerUpdate(); }
+  catch { if (asked) Working.fail('Can\'t check right now. Try again when you\'re online.'); }
 }
-function applyUpdate(b) { updating = true; b.disabled = true; b.textContent = 'Updating…'; if (reg?.waiting) reg.waiting.postMessage('update'); else location.reload(); setTimeout(() => location.reload(), 6000); }
+function applyUpdate(b) { updating = true; b.disabled = true; Working.show('Updating…'); if (reg?.waiting) reg.waiting.postMessage('update'); else location.reload(); setTimeout(() => location.reload(), 6000); }
 
 /* ---------- Start ---------- */
 const localStorageHas = k => { try { return !!localStorage.getItem(k); } catch { return false; } };

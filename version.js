@@ -3,13 +3,17 @@
 self.APP = {
   id: 'food-roulette',
   name: 'Food Roulette',
-  version: '2.6.0',
+  version: '2.7.0',
   url: 'https://jimperry-panda2770.github.io/food-roulette/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
   // The page that lists all the apps. The menu and About this app link to it.
   more: 'https://jimperry-panda2770.github.io/app-list/',
   notes: [
+    { version: '2.7.0', date: 'December 26, 2026', main: 'A clear message shows while the app is working.', items: [
+      'Sending feedback and checking for updates show a message until they’re finished, so an extra tap can’t do anything by mistake.',
+      'It ends by telling you what happened.'
+    ] },
     { version: '2.6.0', date: 'December 26, 2026', main: 'Paste cooking directions you find on the web.', items: [
       'Tap Paste or type directions, beside the web search or behind a food\u2019s three dots, and put in what you found.',
       'After you search the web, the paste box is waiting when you come back.',
