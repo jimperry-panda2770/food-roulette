@@ -20,7 +20,7 @@ function toast(t) { const el = $('#toast'); el.textContent = t; clearTimeout(toa
 
 /* ---------- What is saved on this phone ---------- */
 const fresh = () => ({ v: 1, foods: [], picks: [], shop: [], ideas: [], names: {}, seen: {}, skip: { day: '', ids: [] },
-  settings: { days: 3, older: true, autoShop: true, motion: 'phone', sound: false, text: 'normal', look: 'diner', mode: 'phone', font: 'plain', contrast: false } });
+  settings: { days: 3, older: true, autoShop: true, nutrition: true, motion: 'phone', sound: false, text: 'normal', look: 'diner', mode: 'phone', font: 'plain', contrast: false } });
 // Each look has the wheel's colors, in order around the wheel. The rest of its colors are in styles.css.
 const LOOKS = {
   diner: ['Diner', ['#c42b14', '#ffffff']], ocean: ['Ocean', ['#0b5c86', '#bfe9f2']], garden: ['Garden', ['#2f6b3a', '#f3e08a']],
@@ -28,6 +28,21 @@ const LOOKS = {
   // Rainbow stripes, alternating with the arrow colors of the progress flag.
   fantastic: ['Fantastic', ['#e40303', '#ffffff', '#ff8c00', '#ffafc8', '#ffed00', '#74d7ee', '#008026', '#613915', '#004dff', '#000000', '#750787', '#ffffff']]
 };
+const NUT = { cal: ['Calories', ''], protein: ['Protein', 'g'], carbs: ['Carbs', 'g'], sugar: ['Sugar', 'g'], fat: ['Fat', 'g'], fiber: ['Fiber', 'g'], sodium: ['Sodium', 'mg'] };
+function cleanNut(n) { // keeps only real numbers
+  if (!n || typeof n !== 'object') return null;
+  const o = { serving: String(n.serving || '').slice(0, 60), per: n.per === '100 g' ? '100 g' : 'serving', from: ['db', 'photo'].includes(n.from) ? n.from : 'you' }; let any = false;
+  for (const k in NUT) { const v = n[k] === null || n[k] === '' || n[k] === undefined ? NaN : +n[k]; if (v >= 0 && v < 100000) { o[k] = k === 'cal' || k === 'sodium' ? Math.round(v) : Math.round(v * 10) / 10; any = true; } }
+  return any ? o : null;
+}
+const list = x => [...new Set((Array.isArray(x) ? x : []).map(t => String(t).replace(/^[a-z]{2}:/, '').replace(/-/g, ' ').trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
+function cleanPkg(p) { // storage, allergens and the like, as plain text
+  if (!p || typeof p !== 'object') return null;
+  const t = (k, n) => String(p[k] || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const o = { storage: t('storage', 500), warning: t('warning', 500), ingredients: t('ingredients', 1500), quantity: t('quantity', 40), allergens: list(p.allergens), traces: list(p.traces) };
+  return Object.values(o).some(v => v.length) ? o : null;
+}
+const FROM = f => ['package', 'db'].includes(f?.stepsFrom) && f.steps?.length ? f.stepsFrom : '';
 let canSave = true, D = read();
 function applyLook() {
   const h = document.documentElement, s = D.settings;
@@ -39,6 +54,8 @@ function tidy(x) {
   for (const k of ['foods', 'picks', 'shop', 'ideas']) d[k] = (Array.isArray(d[k]) ? d[k] : []).filter(r => r && typeof r === 'object' && r.id).map(r => ({ ...r, id: String(r.id).replace(/[^\w-]/g, '') }));
   d.foods = d.foods.filter(r => r.name).map(r => ({ ...r, name: String(r.name), qty: r.qty === null ? null : clamp(Math.round(+r.qty) || 0, 0, 99),
     kind: r.kind === 'leftover' ? 'leftover' : 'food', effort: ['ready', 'quick', 'cook'].includes(r.effort) ? r.effort : 'ready', when: ['any', 'meal', 'snack'].includes(r.when) ? r.when : 'any', steps: Array.isArray(r.steps) && !(r.sample && r.steps[0] === 'Put bread in the toaster.') ? r.steps.map(String) : [], made: /^\d{4}-\d\d-\d\d$/.test(r.made) ? r.made : iso() }));
+  d.foods.forEach(f => { f.nut = cleanNut(f.nut); f.pkg = cleanPkg(f.pkg); f.stepsFrom = FROM(f); });
+  d.names = Object.fromEntries(Object.entries(d.names && typeof d.names === 'object' ? d.names : {}).filter(([k, v]) => /^\d+$/.test(k) && v?.name).map(([k, v]) => [k, { name: String(v.name), brand: String(v.brand || ''), nut: cleanNut(v.nut), pkg: cleanPkg(v.pkg), steps: Array.isArray(v.steps) ? v.steps.map(String) : [], stepsFrom: FROM(v) }]));
   d.picks = d.picks.filter(p => p.name && !isNaN(new Date(p.at)));
   if (!LOOKS[d.settings.look]) d.settings.look = 'diner';
   d.settings.days = clamp(Math.round(+d.settings.days) || 3, 1, 4);
@@ -83,8 +100,17 @@ const BASIC = {
   quick: { name: '', mins: 0, steps: ['Find the directions on the package. Look for the word Microwave.', 'Get out a microwave-safe plate or bowl.', 'Heat it for the time on the package. Stir or turn it halfway.', 'Let it sit for 1 minute.', 'Check that it\'s hot all the way through, then take one bite.'] },
   cook: { name: '', mins: 0, steps: ['Find the directions on the package. Read only the first one.', 'Get out the pot or pan it asks for.', 'If it needs the oven, turn the oven on now.', 'Do the next direction. Set a timer for the time it gives.', 'Turn off the stove or oven.', 'Check that it\'s hot all the way through, then take one bite.'] }
 };
+// Directions with headings like MICROWAVE and OVEN become a choice, so nobody follows both.
+function ownWays(steps) {
+  const how = t => t.length < 50 && !/[.!]$/.test(t) && (/:$/.test(t) || !/[a-z]/.test(t) || /directions|instructions|method/i.test(t)) && /microwave|air ?fry(?:er)?|toaster oven|oven|stove ?top|stove|skillet|grill/i.exec(t)?.[0];
+  const before = [], ways = [];
+  for (const t of steps) { const h = how(t); if (h) ways.push({ name: h[0].toUpperCase() + h.slice(1).toLowerCase(), mins: 0, own: true, steps: [] }); else (ways.at(-1)?.steps || before).push(t); }
+  const full = ways.filter(w => w.steps.length);
+  if (full.length < 2 || new Set(full.map(w => w.name)).size < full.length) return [{ name: '', mins: 0, own: true, steps }];
+  return full.map(w => ({ ...w, steps: [...before, ...w.steps] }));
+}
 function waysOf(f) {
-  if (f.steps.length) return [{ name: '', mins: 0, own: true, steps: f.steps }];
+  if (f.steps.length) return ownWays(f.steps);
   const g = guideFor(f.name, f.kind, f.guide);
   // Marked ready to eat, but the name sounds like something to cook: believe the person.
   if (!g || (!left(f) && !f.guide && f.effort === 'ready' && g.effort !== 'ready')) return [BASIC[f.effort]];
@@ -95,15 +121,88 @@ function waysOf(f) {
 }
 const wayOf = f => { const w = waysOf(f); return w.find(x => x.name === f.way) || w[0]; };
 const timeOf = f => { const m = wayOf(f).mins; return m ? `About ${m} ${m === 1 ? 'minute' : 'minutes'}` : EFFORT[f.effort]; };
-const secondsIn = t => { const m = /(\d+)(?: to \d+)? (second|minute|hour)s?\b/i.exec(t); return m ? Math.min(14400, m[1] * { second: 1, minute: 60, hour: 3600 }[m[2].toLowerCase()]) : 0; };
+const UNIT = { s: 1, m: 60, h: 3600 }, FRAC = { '½': .5, '¼': .25, '¾': .75, '1/2': .5, '1/4': .25, '3/4': .75 };
+const TIME = /(\d+(?:\.\d+)?)?\s?(1\/2|1\/4|3\/4|[½¼¾])?(?:\s?(?:to|-|–)\s?\d+(?:\.\d+)?\s?(?:1\/2|1\/4|3\/4|[½¼¾])?)?[\s-]?(sec|min|hour|hr)[a-z]*\.?/i;
+// The first time in a step, using the lower number of a range. "1 minute 30 seconds" and "1 1/2 minutes" are both 90 seconds.
+function secondsIn(t) {
+  const m = TIME.exec(t); if (!m || (!m[1] && !m[2])) return 0;
+  const u = UNIT[m[3][0].toLowerCase()]; let n = ((+m[1] || 0) + (FRAC[m[2]] || 0)) * u;
+  const more = u > 1 && /^,?\s*(?:and\s+)?(\d+)\s?(sec|min)[a-z]*/i.exec(t.slice(m.index + m[0].length)); if (more && UNIT[more[2][0].toLowerCase()] < u) n += more[1] * UNIT[more[2][0].toLowerCase()];
+  return Math.min(14400, Math.round(n));
+}
 const spell = n => n % 60 ? `${n}-second` : `${n / 60}-minute`;
 function howHtml(f) {
   const ways = waysOf(f), w = wayOf(f), cook = !w.own && w.steps.some(t => /microwave|oven|stove|pan\b|pot\b|toast|air fryer/i.test(t));
-  return `${ways.length > 1 ? `<fieldset><legend>How do you want to make it?</legend>${radios('way', Object.fromEntries(ways.map(x => [x.name, `${x.name}<span class="hint">${x.mins} min</span>`])), w.name)}</fieldset>` : ''}
+  return `${ways.length > 1 ? `<fieldset><legend>How do you want to make it?</legend>${radios('way', Object.fromEntries(ways.map(x => [x.name, x.name + (x.mins ? `<span class="hint">${x.mins} min</span>` : '')])), w.name)}</fieldset>` : ''}
   <h3 style="margin-top:1rem">${w.mins ? `${timeOf(f)}. ` : ''}Start with the first step</h3>${aloudBtn()}<ul class="steps">${w.steps.map((t, i) => { const n = secondsIn(t); return `<li><label><input type="checkbox" id="st${i}"><span>${esc(t)}</span></label>${n ? `<button class="btn timer" type="button" data-do="timer" data-sec="${n}" data-name="${esc(f.name)}">Start ${spell(n)} timer</button>` : ''}</li>`; }).join('')}</ul>
-  ${cook ? `<p class="small soft">${left(f) ? 'Ovens and microwaves vary, so check before you eat.' : 'If the package gives different directions, follow the package.'}</p>` : ''}`;
+  ${cook ? `<p class="small soft">${left(f) ? 'Ovens and microwaves vary, so check before you eat.' : 'If the package gives different directions, follow the package.'}</p>` : ''}${w.own && FROM(f) === 'db' ? '<p class="small soft">From Open Food Facts, which volunteers fill in. Check these against the package before you cook.</p>' : ''}${w.own && f.stepsFrom === 'package' ? `<p class="small soft">From your photo of the package. If a number looks odd, check it.</p><div class="row"><button class="btn" type="button" data-do="seephoto" data-id="${f.id}">See the photo</button></div><div class="photo"></div>` : ''}`;
 }
-function howSheet(f) { open('How to make ' + f.name, `<div id="how" data-id="${f.id}">${howHtml(f)}</div><button class="btn" data-do="edit" data-id="${f.id}">Change these steps</button>`); }
+function howSheet(f) {
+  const pkg = FROM(f);
+  open('How to make ' + f.name, `<div id="how" data-id="${f.id}">${howHtml(f)}</div>${left(f) ? '' : nutHtml(f) + pkgHtml(f) + `<button class="btn" data-do="snap" data-kind="steps" data-id="${f.id}">${pkg === 'package' ? 'Snap the directions again' : 'Snap the package directions'}</button>`}<button class="btn" data-do="edit" data-id="${f.id}">Change these steps</button>${pkg ? `<button class="btn" data-do="appsteps" data-id="${f.id}">Use the app's directions</button>` : ''}`);
+}
+function pkgHtml(f) {
+  const p = f.pkg; if (!p && !f.code) return '';
+  const row = (t, v) => v ? `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>` : '';
+  return `<details><summary>Package details</summary><div class="in"><p class="banner"><b>${p?.allergens.length ? 'Always read the package for allergens.' : 'No allergens are listed, but that doesn\'t mean there are none.'}</b> ${p?.allergens.length ? 'Volunteers fill this in, and it can be wrong or incomplete.' : 'Maybe nobody typed them in. Read the package.'}</p>
+  ${p ? `<dl class="facts">${row('Contains', p.allergens.join(', '))}${row('May contain', p.traces.join(', '))}${row('Warning', p.warning)}${row('Storage', p.storage)}${row('Size', p.quantity)}${row('Ingredients', p.ingredients)}</dl><p class="small soft">From Open Food Facts.</p>` : `<p>Nothing on file for this barcode.</p>`}</div></details>`;
+}
+const nutTable = n => `<table class="nut"><caption>${n.per === 'serving' ? 'Per serving' + (n.serving ? ': ' + esc(n.serving) : '') : 'Per 100 g'}</caption><tbody>${Object.entries(NUT).filter(([k]) => n[k] !== undefined).map(([k, [t, u]]) => `<tr><th scope="row">${t}</th><td>${n[k]}${u ? ' ' + u : ''}</td></tr>`).join('')}</tbody></table>`;
+function nutHtml(f) {
+  if (!D.settings.nutrition) return '';
+  const n = f.nut, from = { db: 'From Open Food Facts, which volunteers fill in. Check the package.', photo: 'Read from your photo of the label.', you: 'Entered by you.' };
+  return `<details><summary>Nutrition</summary><div class="in">${n ? nutTable(n) + `<p class="small soft">${from[n.from]}</p>` : '<p>Nothing saved yet.</p>'}<div class="row"><button class="btn" type="button" data-do="snap" data-kind="nut" data-id="${f.id}">Snap the label</button><button class="btn" type="button" data-do="editnut" data-id="${f.id}">${n ? 'Fix the numbers' : 'Type it in'}</button></div></div></details>`;
+}
+
+/* ---------- Photos of the package. Reading them happens in label.js, on the phone ---------- */
+const PR = window.PackageReader, photoKey = f => f.code || f.id;
+let SNAP = null, picUrl = '';
+const pic = async (box, blob, alt) => { URL.revokeObjectURL(picUrl); picUrl = URL.createObjectURL(blob); const i = new Image(); i.alt = alt; i.src = picUrl; box.replaceChildren(i); };
+const remember = f => { if (f.code) D.names[f.code] = { name: f.name, brand: f.brand || '', nut: f.nut || null, pkg: f.pkg || null, steps: FROM(f) ? f.steps : [], stepsFrom: FROM(f) }; };
+const TIPS = { steps: ['Snap the directions', 'Fill the picture with just the cooking directions.'], nut: ['Snap the nutrition label', 'Fill the picture with just the nutrition label.'] };
+function snapSheet(f, kind) {
+  SNAP = { f, kind, n: (SNAP?.n || 0) + 1 };
+  open(TIPS[kind][0], `<ul class="tips"><li>${TIPS[kind][1]}</li><li>Hold the package flat, in good light. Tilt it away from any glare.</li><li>Tap the screen to focus before you take it.</li></ul><p class="error" role="alert"></p>
+  <div class="snap"><input class="sr" type="file" id="snapcam" accept="image/*" capture="environment"><label class="btn main big" for="snapcam">Take a photo</label></div><div class="snap"><input class="sr" type="file" id="snappick" accept="image/*"><label class="btn" for="snappick">Choose a photo I have</label></div>
+  <p class="small soft">The photo is read on your phone and isn't sent anywhere. The first one takes longer and needs internet, because the text reader has to download.</p>`, null, 'Not now');
+}
+async function readPhoto(file, canvas) {
+  const { f, kind } = SNAP, n = ++SNAP.n, on = () => SNAP?.n === n && sheet.open && $('#reading');
+  open('Reading the photo…', '<div id="reading"><progress max="1" aria-label="Reading the photo"></progress><p role="status">Opening the photo…</p></div>', null, 'Cancel');
+  try {
+    const c = canvas || await PR.openPhoto(file); if (!on()) return;
+    const got = await PR.read(c, (what, p) => { if (!on()) return; const t = what === 'load' ? 'Getting the text reader ready. The first time can take a minute.' : 'Reading the words…', el = sheet.querySelector('#reading p'); if (el.textContent !== t) el.textContent = t; if (what === 'read') sheet.querySelector('#reading progress').value = p; });
+    if (!on()) return;
+    SNAP.canvas = c; if (kind === 'steps') reviewSteps(f, got); else { const r = PR.nutrition(got.text); nutSheet(f, { ...r.values, from: 'photo' }, r); }
+  } catch (e) { if (SNAP?.n !== n || !sheet.open) return; snapSheet(f, kind); sheet.querySelector('.error').textContent = e.message; }
+}
+const showNumbers = () => { const el = $('#nums'), list = PR.numbers($('#pkg').value); el.innerHTML = list.length ? `<b>Check these against the package:</b> ${list.map(x => `<span class="tag soon">${esc(x)}</span>`).join('')}` : 'No times or temperatures found. Add them if the package has any.'; };
+const again = '<div class="row"><button class="btn" type="button" data-do="turnphoto">Turn it and read again</button><button class="btn" type="button" data-do="resnap">Take another photo</button></div>';
+async function reviewSteps(f, got) {
+  const list = PR.steps(got.text), poor = list.join(' ').length < 25 || got.sure < 60;
+  open('Check the directions', `<form>${poor ? `<p class="banner">${list.length ? 'This was hard to read, so look it over closely.' : 'I couldn\'t read any directions.'} You can fix the words here, turn the photo or take another one.</p>` : '<p>Fix anything that isn\'t right. Each line is one step, so delete lines you don\'t need.</p>'}
+  <div class="photo"></div>${again}<div><label for="pkg">Directions</label><textarea id="pkg" name="pkg" maxlength="2000" rows="9" required>${esc(list.join('\n'))}</textarea></div><p id="nums"></p><p class="error" role="alert"></p><button class="btn main big" type="submit">Save these directions</button></form>`, d => {
+    const steps = d.get('pkg').split('\n').map(t => t.trim()).filter(Boolean).slice(0, 15), c = SNAP?.canvas; if (!steps.length) throw 'Type at least one step.';
+    f.steps = steps; f.stepsFrom = 'package'; if (f.effort === 'ready' && /microwave|oven|stove|boil|bake|heat/i.test(steps.join(' '))) f.effort = guessEffort(f.name, 'food') === 'cook' ? 'cook' : 'quick';
+    remember(f); save(); if (c) PR.photos.save(photoKey(f), c).catch(() => toast('The directions are saved, but there was no room for the photo.'));
+    SNAP = null; draw(); howSheet(f); toast('Directions saved.');
+  }, 'Cancel');
+  showNumbers(); const c = SNAP.canvas, b = await PR.small(c); if (SNAP?.canvas === c && sheet.querySelector('.photo')) pic(sheet.querySelector('.photo'), b, 'Your photo of the directions');
+}
+async function nutSheet(f, v, r) {
+  const n = v || f.nut || { per: 'serving' }, flag = k => r?.check.includes(k) && n[k] !== null && n[k] !== undefined ? ' <span class="tag soon">Check this</span>' : '';
+  open(r ? 'Check the numbers' : 'Nutrition', `<form>${r ? `<p ${r.found < 4 ? 'class="banner"' : ''}>${r.found ? `I found ${r.found} of 7 numbers. ` : 'I couldn\'t read the label. '}Compare them with the package, and leave blank any you don't want.</p><div class="photo"></div>${again}` : ''}
+  <div><label for="n-serving">Serving size</label><input id="n-serving" name="serving" maxlength="60" autocomplete="off" value="${esc(n.serving || '')}"></div><fieldset><legend>These numbers are for</legend>${radios('per', { serving: 'One serving', '100 g': '100 grams' }, n.per)}</fieldset>
+  <div class="nutgrid">${Object.entries(NUT).map(([k, [t, u]]) => `<div><label for="n-${k}">${t}${u ? ` (${u})` : ''}${flag(k)}</label><input id="n-${k}" name="${k}" inputmode="decimal" autocomplete="off" maxlength="7" value="${n[k] ?? ''}"></div>`).join('')}</div><p class="error" role="alert"></p><button class="btn main big" type="submit">Save</button></form>`, d => {
+    const o = { serving: d.get('serving').trim(), per: d.get('per'), from: r ? 'photo' : 'you' };
+    for (const k in NUT) { const t = d.get(k).trim().replace(',', '.'); if (t && !/^\d+(\.\d+)?$/.test(t)) throw `${NUT[k][0]} needs to be a number.`; o[k] = t; }
+    f.nut = cleanNut(o); remember(f); save(); SNAP = null; draw(); howSheet(f); sheet.querySelector('details').open = true; toast(f.nut ? 'Nutrition saved.' : 'Nutrition cleared.');
+  }, 'Cancel');
+  if (r && SNAP?.canvas) { const c = SNAP.canvas, b = await PR.small(c); if (SNAP?.canvas === c && sheet.querySelector('.photo')) pic(sheet.querySelector('.photo'), b, 'Your photo of the label'); }
+}
+function addedSheet(f) {
+  open(`${f.name} is on the wheel`, `${f.nut && D.settings.nutrition ? `<details><summary>Nutrition</summary><div class="in">${nutTable(f.nut)}<p class="small soft">From Open Food Facts, which volunteers fill in. Check the package.</p></div></details>` : ''}${pkgHtml(f)}${FROM(f) === 'db' ? `<p>Cooking directions came with the barcode. Check them against the package while it's in your hand.</p><button class="btn main big" data-do="how" data-id="${f.id}">See the directions</button><button class="btn big" data-do="snap" data-kind="steps" data-id="${f.id}">Snap the package instead</button>` : `<p>While the package is in your hand, want to save its cooking directions too?</p><button class="btn main big" data-do="snap" data-kind="steps" data-id="${f.id}">Snap the directions</button>`}${f.nut || !D.settings.nutrition ? '' : `<button class="btn big" data-do="snap" data-kind="nut" data-id="${f.id}">Snap the nutrition label</button>`}<button class="btn big" data-do="scan">Scan another food</button>`, null, 'Done');
+}
 
 /* ---------- Read aloud ---------- */
 const voice = window.speechSynthesis;
@@ -263,12 +362,14 @@ const SCREENS = {
     ${box('b-sound', 'Sound and motion', `${check('sound', 'Sound', 'Clicks and a ding when you spin. Kitchen timers always ring.')}<fieldset><legend>Wheel motion</legend>${radios('set-motion', MOTION, s.motion)}</fieldset>`)}
     ${box('b-left', 'Leftovers', `<div><label for="days">Keep leftovers on the wheel for</label><select id="days">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === s.days ? 'selected' : ''}>${n} ${n === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="hint">USDA advice is 3 to 4 days in the fridge, so 4 is the most you can set.</span></div>${check('older', 'Older leftovers come up more often', 'So less gets wasted. The slices on the wheel stay even.')}`)}
     ${box('b-shop', 'Shopping list', check('autoShop', 'Add a food to the list when it runs out', 'Leftovers are never added.'))}
+    ${box('b-nut', 'Nutrition', check('nutrition', 'Show nutrition facts', 'You\'ll find them under How to make it. They never show on the wheel.'))}
     ${box('b-tour', 'Setup and walkthroughs', `<p>Run any of these again whenever you like.</p><div class="row"><button class="btn" data-do="wizard">Setup wizard</button>${Object.keys(TOURS).map(k => `<button class="btn" data-do="tour" data-id="${k}">${TOURS[k].name}</button>`).join('')}</div>`)}
     ${box('b-samples', 'Examples', `<p>Made-up foods, picks and a shopping item to try the app with. Edit an example to keep it as your own.</p><div class="row"><button class="btn" data-do="loadsamples">${hasSamples() ? 'Reset the examples' : 'Add examples'}</button>${hasSamples() ? '<button class="btn" data-do="clearsamples">Remove the examples</button>' : ''}</div>`)}
     ${box('b-ideas', `Feedback${D.ideas.length ? ` (${D.ideas.length})` : ''}`, `<p>Write down an idea or a problem. Nothing is sent until you choose how.</p><form id="ideaform"><fieldset><legend>What is it?</legend>${radios('kind', { Idea: 'An idea', Problem: 'Something isn\'t working' }, 'Idea')}</fieldset><div><label for="idea">Tell them about it</label><textarea id="idea" name="idea" maxlength="1000" required></textarea></div><button class="btn main" type="submit">Save feedback</button></form>${D.ideas.length ? `<ul class="ledger">${D.ideas.map(i => `<li><b>${esc(i.kind)}</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(i.text)}</p><p class="small soft">${day(i.date)}</p><div class="row"><button class="btn" data-do="github" data-id="${esc(i.id)}">Send with GitHub</button><button class="btn" data-do="unidea" data-id="${esc(i.id)}">Remove</button></div></li>`).join('')}</ul><p class="hint">GitHub needs a free account, and anyone can read what's posted there. Leave out names and private details.</p><button class="btn" data-do="sendideas">Share or copy it instead</button>` : ''}`)}
     ${box('b-install', 'Put it on your Home Screen', installHtml())}
-    ${box('b-back', 'Backup', `<p>Your foods and picks are only on this phone. Save a backup now and then, or to move to a new phone.</p><button class="btn" data-do="backup">Save a backup file</button><div><label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json,application/json"></div>`)}
-    ${box('b-about', 'What\'s new and updates', `<p>Food Roulette, version ${VERSION}.</p><p>When there's an update, a message says what's in it. You choose when to install it.</p><button class="btn" data-do="checkupdate">Check for an update</button>${notesHtml(APP.notes, true)}<p class="small">Food names come from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, a free database anyone can add to. It gets only the barcode number. Everything else stays on this phone.</p>`)}
+    ${box('b-back', 'Backup', `<p>Your foods and picks are only on this phone. Save a backup now and then, or to move to a new phone. Package photos aren't in the backup, but the directions read from them are.</p><button class="btn" data-do="backup">Save a backup file</button><div><label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json,application/json"></div>`)}
+    ${box('b-about', 'What\'s new and updates', `<p>Food Roulette, version ${VERSION}.</p><p>When there's an update, a message says what's in it. You choose when to install it.</p><button class="btn" data-do="checkupdate">Check for an update</button>${notesHtml(APP.notes, true)}<p class="small">Food names come from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, a free database anyone can add to. It gets only the barcode number. Photos are read on this phone and never sent. Everything else stays here too.</p>`)}
+    ${box('b-credits', 'Credits', creditsHtml())}
     ${box('b-erase', 'Erase everything', '<p>Removes every food, pick, list and setting from this phone.</p><button class="btn danger" data-do="erase">Erase everything</button>')}</div>`;
   }
 };
@@ -393,14 +494,15 @@ function foodSheet(f, kind = f?.kind || 'food', pre = {}) {
     if (lo && d.get('made') > iso()) throw 'That date hasn\'t happened yet.';
     const n = { name, qty, effort: d.get('effort'), when: d.get('when'), steps: d.get('steps').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 15), guide: d.get('guide') || '' };
     if (lo) { n.made = d.get('made'); n.where = d.get('where'); }
+    n.stepsFrom = n.steps.length && (f ? f.stepsFrom : FROM(pre)) || ''; let made = null;
     if (f) { if (name !== f.name) D.picks.forEach(p => { if (p.foodId === f.id) p.name = name; }); Object.assign(f, n, { paused: !!d.get('paused'), sample: false }); }
     else {
       const twin = !lo && D.foods.find(y => !left(y) && same(y.name) === same(name) && (!y.code || !pre.code || y.code === pre.code));
-      if (twin) Object.assign(twin, n, { qty: qty === null || twin.qty === null ? null : Math.min(99, twin.qty + qty), code: twin.code || pre.code, paused: false, sample: false });
-      else D.foods.push({ id: newId(), kind, brand: x.brand || '', code: pre.code || '', paused: false, ...n });
+      if (twin) made = twin, Object.assign(twin, n, { nut: pre.nut || twin.nut || null, pkg: pre.pkg || twin.pkg || null, steps: n.steps.length ? n.steps : twin.steps, stepsFrom: n.steps.length ? n.stepsFrom : twin.stepsFrom || '',  qty: qty === null || twin.qty === null ? null : Math.min(99, twin.qty + qty), code: twin.code || pre.code, paused: false, sample: false });
+      else D.foods.push(made = { id: newId(), kind, nut: pre.nut || null, pkg: pre.pkg || null, brand: x.brand || '', code: pre.code || '', paused: false, ...n });
       if (!lo) D.shop = D.shop.filter(s => same(s.name) !== same(name));
     }
-    landed = null; save(); draw(); if (again) { toast(name + ' saved.'); scanSheet(); } else { close(); toast(name + ' saved.'); }
+    landed = null; if (made) remember(made); save(); draw(); if (again) { toast(name + ' saved.'); scanSheet(); } else if (made && pre.code && FROM(made) !== 'package') { addedSheet(made); toast(name + ' saved.'); } else { close(); toast(name + ' saved.'); }
   }, 'Cancel');
 }
 function restockSheet(f, shopId) {
@@ -478,23 +580,30 @@ async function scanSheet() {
 async function gotCode(code) {
   stopCamera();
   const have = D.foods.find(f => f.code === code);
-  if (have) return restockSheet(have);
-  if (D.names[code]) return foodSheet(null, 'food', { ...D.names[code], code, found: true, message: 'You\'ve scanned this before.' });
+  if (have) { if (!have.nut || !have.pkg) lookUp(code).then(r => { if (r.nut || r.pkg || r.steps?.length) { have.nut ||= r.nut || null; have.pkg ||= r.pkg || null; if (!have.steps.length && r.steps?.length) { have.steps = r.steps; have.stepsFrom = 'db'; } remember(have); save(); } }); return restockSheet(have); }
+  const old = D.names[code];
+  if (old && (old.nut || old.pkg || old.steps?.length)) return foodSheet(null, 'food', { ...old, code, found: true, message: `You've scanned this before${old.steps?.length ? ', so its directions are saved' : ''}.` });
   const ticket = scanRun;
-  open('Looking it up…', '<progress aria-label="Looking up the barcode"></progress><p>Asking Open Food Facts for the name.</p>', null, 'Cancel');
+  open('Looking it up…', '<progress aria-label="Looking up the barcode"></progress><p>Asking Open Food Facts what it knows.</p>', null, 'Cancel');
   const r = await lookUp(code);
   if (ticket !== scanRun || !sheet.open) return;
-  if (r.name) { D.names[code] = { name: r.name, brand: r.brand }; save(); }
-  foodSheet(null, 'food', { name: r.name || '', brand: r.brand || '', code, found: !!r.name, message: r.name ? 'Found it. Fix the name if it isn\'t right.' : r.missing ? 'No name on file for this barcode. Type one, and the app will remember it.' : 'Couldn\'t look it up right now. Type a name, and the app will remember it.' });
+  if (old) { r.name = old.name; r.brand = old.brand; }
+  if (r.name) { D.names[code] = { name: r.name, brand: r.brand, nut: r.nut || null, pkg: r.pkg || null, steps: r.steps || [], stepsFrom: r.steps?.length ? 'db' : '' }; save(); }
+  foodSheet(null, 'food', { name: r.name || '', brand: r.brand || '', nut: r.nut || null, pkg: r.pkg || null, steps: r.steps || [], stepsFrom: r.steps?.length ? 'db' : '', code, found: !!r.name, message: r.name ? `Found it${r.nut && r.steps?.length ? ', with nutrition and directions' : r.nut ? ', with nutrition' : r.steps?.length ? ', with directions' : ''}. Fix the name if it isn't right.` : r.missing ? 'No name on file for this barcode. Type one, and the app will remember it.' : 'Couldn\'t look it up right now. Type a name, and the app will remember it.' });
   say(r.name ? 'Found ' + r.name : 'No name found. Type one.');
 }
 async function lookUp(code) {
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_en,brands`, { signal: AbortSignal.timeout(8000), credentials: 'omit' });
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_en,brands,serving_size,nutriments,lang,quantity,allergens_tags,traces_tags,${['preparation', 'conservation_conditions', 'warning', 'ingredients_text'].flatMap(k => [k, k + '_en']).join()}`, { signal: AbortSignal.timeout(8000), credentials: 'omit' });
     if (r.status === 404) return { missing: true };
     if (!r.ok) return {};
     const p = (await r.json()).product || {}, name = String(p.product_name_en || p.product_name || '').trim().slice(0, 60);
-    return name ? { name, brand: String(p.brands || '').split(',')[0].trim().slice(0, 40) } : { missing: true };
+    const n = p.nutriments || {}, per = ['energy-kcal', 'proteins', 'carbohydrates', 'fat'].some(k => n[k + '_serving'] !== undefined) ? '_serving' : '_100g', g = k => n[k + per];
+    const nut = cleanNut({ from: 'db', per: per === '_serving' ? 'serving' : '100 g', serving: p.serving_size, cal: g('energy-kcal'), protein: g('proteins'), carbs: g('carbohydrates'), sugar: g('sugars'), fat: g('fat'), fiber: g('fiber'), sodium: g('sodium') === undefined ? null : g('sodium') * 1000 });
+    // Only show text that's in English, since volunteers add products in many languages.
+    const en = k => String(p[k + '_en'] || ((p.lang || 'en') === 'en' && p[k]) || ''), prep = en('preparation').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, ' ').slice(0, 2000);
+    const pkg = cleanPkg({ storage: en('conservation_conditions'), warning: en('warning'), ingredients: en('ingredients_text'), quantity: p.quantity, allergens: p.allergens_tags, traces: p.traces_tags }), steps = prep.trim().length > 12 ? PR.steps(prep) : [];
+    return name ? { name, nut, pkg, steps, brand: String(p.brands || '').split(',')[0].trim().slice(0, 40) } : { missing: true, nut, pkg, steps };
   } catch { return {}; }
 }
 
@@ -527,7 +636,7 @@ const TOURS = {
     ['h1', 'Can\'t decide what to eat?', 'Let the wheel decide. It only shows numbers, so there\'s nothing to weigh up first.', 'spin'],
     ['.hero .btn.main', 'Tap Spin', 'The wheel lands on a number, then shows you one food you already have. Spin again as often as you like.', 'spin'],
     ['#quick', 'Add food in seconds', 'Type what you have, like last night\'s dinner, or scan a barcode. It goes on the wheel right away.', 'spin'],
-    ['.ledger, .empty', 'Know how to make it', 'Foods lists everything you have. Tap How to make it for steps, times and timers.', 'foods'],
+    ['.ledger, .empty', 'Know how to make it', 'Foods lists everything you have. Tap How to make it for steps, times and timers. You can snap a package\'s own directions, too.', 'foods'],
     ['#shopform', 'Never run out', 'When you eat the last one, it goes on your shopping list by itself.', 'shop'],
     ['h1', 'Learn what you like', 'Every food you say yes to is counted here, so your favorites rise to the top.', 'picks'],
     ['#b-look', 'Make it yours', 'Pick a color theme, text size and sounds. Help, at the top of every screen, has this walkthrough and What\'s new.', 'settings']] },
@@ -567,7 +676,7 @@ tour.addEventListener('close', () => { hush(); const whole = T?.k === 'all'; if 
 /* ---------- Help ---------- */
 const HELP = {
   spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, type it under the wheel and tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Leftovers from another day</b> and pick the date.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel always has 12 even, numbered slices. The food behind the number is a surprise until it lands, so there\'s nothing to worry over first.', 'Numbers are shuffled every spin. No number is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
-  foods: ['Foods', ['<b>Scan a barcode</b> to add a package. The name is looked up online. If it isn\'t found, type it once and the app remembers.', 'Scan a food you already have to add more of it.', '<b>Add leftovers</b> needs a name, portions and the day it was made.', 'When leftovers need to be cleaned out of the fridge, <b>Foods</b> turns a sickly green with an exclamation mark at the bottom of the screen. Those leftovers are green at the top of this list.', 'Leftovers past your limit come off the wheel. Throw them out, even if they look fine.', 'If a food isn\'t worth counting, choose <b>Don\'t count this one</b> and tap <b>Ran out</b> when it\'s gone.', 'Open <b>Edit</b>, then <b>More choices</b>, to pick different directions, write your own steps or pause a food.', 'The app doesn\'t check allergies or package dates. Read the label.']],
+  foods: ['Foods', ['<b>Scan a barcode</b> to add a package. The name is looked up online. If it isn\'t found, type it once and the app remembers.', 'Scan a food you already have to add more of it.', 'Under <b>How to make it</b>, tap <b>Snap the package directions</b> to use the package\'s own steps. Check the numbers before you save, because a photo can be misread.', '<b>Nutrition</b> is there too. It comes from the barcode when it\'s on file, or you can snap the label.', '<b>Package details</b> shows allergens, storage and ingredients for scanned foods, when someone has filled them in. Always read the package if an allergy matters.', '<b>Add leftovers</b> needs a name, portions and the day it was made.', 'When leftovers need to be cleaned out of the fridge, <b>Foods</b> turns a sickly green with an exclamation mark at the bottom of the screen. Those leftovers are green at the top of this list.', 'Leftovers past your limit come off the wheel. Throw them out, even if they look fine.', 'If a food isn\'t worth counting, choose <b>Don\'t count this one</b> and tap <b>Ran out</b> when it\'s gone.', 'Open <b>Edit</b>, then <b>More choices</b>, to pick different directions, write your own steps or pause a food.', 'The app doesn\'t keep foods with allergens off the wheel, and it doesn\'t check package dates. Read the label.']],
   shop: ['Shopping list', ['Foods land here when they run out. You can turn that off in Settings.', 'When there\'s something to buy, <b>Shopping</b> is highlighted with a dot at the bottom of the screen.', 'Type anything else you need to buy.', '<b>Bought it</b> asks how many you got and puts the food back on the wheel.', 'Send the list to someone, or copy it into a message.']],
   picks: ['My picks', ['Every time you confirm a food, it counts as one pick.', 'Longer bars are foods you pick more.', 'Leftovers with the same name are counted together.', 'Remove a pick if you didn\'t eat it after all. That doesn\'t change how many you have left.']],
   settings: ['Settings', ['Tap a heading to open it.', '<b>Colors and text</b> has six themes, light and dark, text sizes, lettering and high contrast.', '<b>Sound and motion</b> turns sound on, or stops the wheel from spinning.', '<b>Setup and walkthroughs</b> runs the setup wizard or any walkthrough again.', 'Open <b>Examples</b> to add or remove the made-up foods.', 'Save a backup file. Your foods are only on this phone, so clearing your browser data erases them.', '<b>Feedback</b> is for ideas and problems. Nothing is sent until you choose how.', '<b>Put it on your Home Screen</b> has steps for each kind of phone.', '<b>What\'s new and updates</b> lists every change.']]
@@ -577,11 +686,13 @@ function helpSheet(k) {
   open('Help', `<button class="btn main big" data-do="tour" data-id="all">Show me the walkthrough</button>
   <div>${topics.map((x, i) => `<details><summary>${HELP[x][0]}${i ? '' : ' (this screen)'}</summary><div class="in">${helpList(x)}${TOURS[x] ? `<button class="btn" data-do="tour" data-id="${x}">Walk me through this screen</button>` : ''}</div></details>`).join('')}
   <details><summary>Updates</summary><div class="in"><p>The app looks for updates when you open it online. When one is ready, a message says what it brings. Nothing changes until you tap Update now, and your foods stay as they are.</p></div></details></div>
-  <div class="menu"><button class="btn" data-do="news">What's new</button><button class="btn" data-do="setup">Put it on your phone</button><button class="btn" data-do="feedback">Send feedback</button><button class="btn" data-do="wizard">Run setup again</button></div><p class="soft small">Food Roulette, version ${VERSION}</p>`);
+  <div class="menu"><button class="btn" data-do="news">What's new</button><button class="btn" data-do="setup">Put it on your phone</button><button class="btn" data-do="feedback">Send feedback</button><button class="btn" data-do="wizard">Run setup again</button><button class="btn" data-do="credits">Credits</button></div><p class="soft small">Food Roulette, version ${VERSION}</p>`);
 }
 function newsSheet(just) {
   open(just ? 'You\'re up to date' : 'What\'s new', `<p>You have version ${VERSION}.</p>${notesHtml(just ? APP.notes.slice(0, 1) : APP.notes)}${just ? '' : '<button class="btn main big" data-do="checkupdate">Check for updates</button>'}`, null, just ? 'Got it' : 'Close');
 }
+const creditsHtml = () => `<p style="font-size:1.15rem"><b>Made by Jim Perry and Claude.</b></p><dl class="facts"><div><dt>Jim Perry</dt><dd>The idea, the decisions and the testing</dd></div><div><dt>Claude</dt><dd>The design, code and writing. Claude is an AI made by Anthropic.</dd></div></dl>
+  <p class="small">With thanks to <a href="https://world.openfoodfacts.org">Open Food Facts</a> and its volunteers for food information, ZXing for barcode reading, Tesseract for photo reading, and the makers of the Atkinson Hyperlegible and Lexend fonts. Food safety temperatures follow USDA guidance.</p><p class="soft small">Food Roulette, version ${VERSION}</p>`;
 function installSheet() { open('Put it on your phone', installHtml().replace(/<(\/?)h2>/g, '<$1h3>'), null, installed() ? 'Close' : 'Not now'); }
 const helpList = k => `<ul class="tips">${HELP[k][1].map(t => `<li>${t}</li>`).join('')}</ul>`;
 
@@ -626,13 +737,13 @@ const DO = {
   unpause: b => { byId(b.dataset.id).paused = false; later('h1'); },
   ranout: b => { const f = byId(b.dataset.id); f.qty = 0; f.wasUncounted = true; const l = D.settings.autoShop && toShop(f); later('h1'); toast(f.name + (l ? ' is on your shopping list.' : ' is marked out.')); },
   toss: b => { const f = byId(b.dataset.id); ask(`Throw out ${f.name}?`, `It was made ${day(f.made)}. This takes it off your list. Your past picks stay.`, 'Yes, it\'s gone', () => { D.foods = D.foods.filter(x => x !== f); later('h1'); toast(f.name + ' is gone.'); }); },
-  remove: b => { const f = byId(b.dataset.id); ask(`Remove ${f.name}?`, 'It comes off your list. Your past picks stay.', 'Remove', () => { D.foods = D.foods.filter(x => x !== f); landed = null; later('h1'); }, 'danger'); },
+  remove: b => { const f = byId(b.dataset.id); ask(`Remove ${f.name}?`, 'It comes off your list. Your past picks stay.', 'Remove', () => { D.foods = D.foods.filter(x => x !== f); if (!f.code) PR.photos.drop(f.id).catch(() => {}); landed = null; later('h1'); }, 'danger'); },
   bought: b => { const s = D.shop.find(x => x.id === b.dataset.id), f = byId(s.foodId) || D.foods.find(x => !left(x) && same(x.name) === same(s.name));
     if (f?.wasUncounted && f.qty === 0) { f.qty = null; delete f.wasUncounted; D.shop = D.shop.filter(x => x !== s); later('h1'); return toast(f.name + ' is back on the wheel.'); }
     f ? restockSheet(f, s.id) : foodSheet(null, 'food', { name: s.name }); },
   unshop: b => { D.shop = D.shop.filter(x => x.id !== b.dataset.id); later('h1'); }, copyshop: () => send('Shopping list', D.shop.map(s => '- ' + s.name).join('\n')),
   unpick: b => { D.picks = D.picks.filter(p => p.id !== b.dataset.id); later('h1'); toast('Pick removed.'); }, undoeat: () => doneSheet.undo(),
-  help: b => helpSheet(b.dataset.id), news: () => newsSheet(), setup: installSheet, feedback: () => { close(); tab = 'settings'; landed = null; openBox = 'b-ideas'; draw('#b-ideas summary'); $('#b-ideas').scrollIntoView(); },
+  help: b => helpSheet(b.dataset.id), news: () => newsSheet(), setup: installSheet, credits: () => open('Credits', creditsHtml()), feedback: () => { close(); tab = 'settings'; landed = null; openBox = 'b-ideas'; draw('#b-ideas summary'); $('#b-ideas').scrollIntoView(); },
   tour: b => startTour(b.dataset.id), tournext: () => { if (T.last) tour.close(); else { T.i++; showTour(); } }, tourback: () => { T.i--; showTour(); }, tourend: () => tour.close(),
   loadsamples: () => { loadSamples(); landed = null; later('h1'); toast('Examples added.'); },
   clearsamples: () => ask('Remove the examples?', 'Your own foods and picks stay.', 'Remove the examples', () => { clearSamples(); landed = null; seenNow = []; later('h1'); toast('Examples removed.'); }),
@@ -642,11 +753,14 @@ const DO = {
   sound: () => { const s = D.settings; s.sound = !s.sound; save(); const y = scrollY; if (!spinning) { draw('#sound'); scrollTo(0, y); } if (s.sound) ding(); else { if (!clock) try { audio?.suspend(); } catch { /* already quiet */ } $('#sound').classList.add('flash'); } toast(s.sound ? 'Sound is on.' : 'Sound is off.'); },
   github: b => { const i = D.ideas.find(x => x.id === b.dataset.id), a = document.createElement('a'); a.href = `${APP.feedback}?title=${encodeURIComponent(`${i.kind}: ${i.text.replace(/\s+/g, ' ').slice(0, 60)}`)}&body=${encodeURIComponent(`${i.text}\n\nFood Roulette, version ${VERSION}`)}`; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
   seenew: () => waiting && updateSheet(), later: () => { close(); toast('OK. The message will stay at the top until you\'re ready.'); },
+  snap: b => snapSheet(byId(b.dataset.id), b.dataset.kind), editnut: b => nutSheet(byId(b.dataset.id)), resnap: () => snapSheet(SNAP.f, SNAP.kind), turnphoto: () => readPhoto(null, PR.turn(SNAP.canvas)),
+  appsteps: b => { const f = byId(b.dataset.id); ask('Use the app\'s directions?', 'This removes the directions and photo you saved for this food.', 'Use the app\'s directions', () => { f.steps = []; f.stepsFrom = ''; remember(f); PR.photos.drop(photoKey(f)).catch(() => {}); later('h1'); toast('Switched to the app\'s directions.'); }); },
+  seephoto: async b => { const box = b.closest('#how').querySelector('.photo'); if (box.firstChild) { box.replaceChildren(); b.textContent = 'See the photo'; return; } let p = null; try { p = await PR.photos.get(photoKey(byId(b.dataset.id))); } catch { /* storage is off */ } if (!p) return toast('The photo isn\'t on this phone anymore.'); pic(box, p, 'Your photo of the directions'); b.textContent = 'Hide the photo'; },
   wizard: () => wizard(0), wizback: () => wizard(wiz - 1), close, backup, checkupdate: () => checkUpdate(true), update: applyUpdate,
   less: b => { const i = $('#' + b.dataset.id); i.value = Math.max(0, (+i.value || 0) - 1); say(i.value); }, more: b => { const i = $('#' + b.dataset.id); i.value = Math.min(99, (+i.value || 0) + 1); say(i.value); },
   light: async b => { const on = b.textContent === 'Light on'; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); b.textContent = on ? 'Light off' : 'Light on'; } catch { b.hidden = true; } },
   unidea: b => { D.ideas = D.ideas.filter(i => i.id !== b.dataset.id); openBox = 'b-ideas'; later('#b-ideas summary'); }, sendideas: () => send('Food Roulette requests', `Food Roulette version ${VERSION}\n\n` + D.ideas.map(i => `${i.kind} (${i.date}): ${i.text}`).join('\n\n')),
-  erase: () => ask('Erase everything?', 'Every food, pick and list on this phone will be gone. This can\'t be undone unless you saved a backup.', 'Erase everything', () => { D = fresh(); D.seen.samples = true; landed = null; save(); tab = 'spin'; draw(); wizard(0); }, 'danger')
+  erase: () => ask('Erase everything?', 'Every food, pick and list on this phone will be gone. This can\'t be undone unless you saved a backup.', 'Erase everything', () => { PR.photos.clear().catch(() => {}); D = fresh(); D.seen.samples = true; landed = null; save(); tab = 'spin'; draw(); wizard(0); }, 'danger')
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b) return;
@@ -676,10 +790,12 @@ document.addEventListener('change', e => {
   else if (t.name === 'effort') t.form.dataset.effort = 'set';
   else if (t.id === 'name' && sheet.contains(t) && !t.form.dataset.effort && !sheet.querySelector('[data-do=remove]')) { const r = sheet.querySelector(`[name=effort][value=${guessEffort(t.value, sheet.querySelector('#made') ? 'leftover' : 'food')}]`); if (r) r.checked = true; }
   else if (t.dataset.set) { s[t.dataset.set] = t.checked; save(); if (t.dataset.set === 'contrast') applyLook(); if (t.dataset.set === 'sound') { openBox = 'b-sound'; const y = scrollY; draw('[data-set=sound]'); scrollTo(0, y); ding(); if (!s.sound) $('#sound').classList.add('flash'); } }
+  else if ((t.id === 'snapcam' || t.id === 'snappick') && t.files[0]) readPhoto(t.files[0]);
   else if (t.id === 'days') { s.days = +t.value; save(); }
   else if (t.id === 'show') { show = t.value; draw('#show'); } else if (t.id === 'period') { period = t.value; draw('#period'); }
   else if (t.id === 'restore' && t.files[0]) { restore(t.files[0]); t.value = ''; }
 });
+document.addEventListener('input', e => { if (e.target.id === 'pkg') showNumbers(); });
 // Another tab changed something, or the app was left open overnight.
 addEventListener('storage', e => { if (e.key === KEY && !sheet.open && !spinning) { D = read(); landed = null; draw(); } });
 let shownDay = iso();

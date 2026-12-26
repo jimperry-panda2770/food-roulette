@@ -2,9 +2,16 @@
 // People see the newest notes when an update is ready, and the whole list in Settings under What's new.
 self.APP = {
   id: 'food-roulette',
-  version: '1.2.0',
+  version: '1.3.0',
   feedback: 'https://github.com/jimperry-panda2770/food-roulette/issues/new',
   notes: [
+    { version: '1.3.0', date: 'December 25, 2026', items: [
+      'Snap a photo of a package\u2019s cooking directions, and the app turns it into steps with timers. Packages with microwave and oven directions let you choose.',
+      'Scanning a barcode now brings in basic nutrition when it\u2019s on file. You can also snap the label or type it in.',
+      'A scan also brings in the package\u2019s directions, storage, allergens and ingredients when someone has added them. Always check the package.',
+      'Find it all under How to make it. Photos are read on your phone and never sent anywhere.',
+      'New Credits screen under Help.'
+    ] },
     { version: '1.2.0', date: 'December 25, 2026', items: [
       'Foods turns a sickly green when leftovers need to be cleaned out of the fridge. The ones to throw out are green at the top of the list.'
     ] },

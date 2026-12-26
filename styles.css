@@ -178,3 +178,10 @@ nav.tabs .has span:first-child::after { content: ''; position: absolute; top: -.
 nav.tabs .yuck span:first-child { background: #b9c42f; color: #1f2400; box-shadow: 0 0 0 4px #b9c42f; }
 nav.tabs .yuck span:first-child::after { content: '!'; top: -.95rem; right: -.8rem; width: 1.1rem; height: 1.1rem; background: #3f4a00; color: #fff; font-size: .75rem; font-weight: 800; line-height: calc(1.1rem - 4px); text-align: center; }
 .ledger > li.yuck { background: light-dark(#e3e88f, #434a0c); } .ledger > li.yuck .soft { color: var(--ink); }
+.photo img { display: block; width: 100%; max-height: 60vh; object-fit: contain; border: 2px solid var(--edge); border-radius: 8px; background: #000; }
+.snap { position: relative; } .snap label { display: grid; place-items: center; width: 100%; text-align: center; } .snap label.main { color: var(--on-go); } .snap input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
+.nut { width: 100%; border-collapse: collapse; } .nut caption { text-align: left; font-weight: 700; padding-bottom: .4rem; } .nut th { text-align: left; font-weight: 400; } .nut th, .nut td { padding: .4rem .6rem; } .nut td { text-align: right; font-weight: 700; } .nut tr:nth-child(odd) { background: var(--band); }
+.nutgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; align-items: end; }
+#sheet > details { margin-bottom: 0; } #sheet > .btn { margin-top: .8rem; }
+.facts { margin: 0; } .facts div { padding: .6rem; } .facts div:nth-child(odd) { background: var(--band); } .facts dt { font-weight: 700; } .facts dd { margin: 0; overflow-wrap: anywhere; } .facts dd::first-letter { text-transform: uppercase; }
+a { color: var(--link); }
