@@ -2,9 +2,17 @@
 // People see the newest notes when an update is ready, and the whole list in Settings under What's new.
 self.APP = {
   id: 'food-roulette',
-  version: '1.3.1',
+  version: '2.0.0',
   feedback: 'https://github.com/jimperry-panda2770/food-roulette/issues/new',
   notes: [
+    { version: '2.0.0', date: 'December 25, 2026', items: [
+      'A new look: the menu at the bottom has icons, and Help, feedback and sound are icons at the top.',
+      'Spin and its answer fit on one screen, with a bigger wheel.',
+      'Tap Add from any screen to type a food, scan it or add older leftovers.',
+      'Foods and Shopping are short lists with one main button each. Everything else is behind the three dots.',
+      'Cooking steps show one at a time in large print. Tap All steps for the whole list.',
+      'My picks, Settings, What\u2019s new and the rest are under More. Nothing was removed.'
+    ] },
     { version: '1.3.1', date: 'December 25, 2026', items: [
       'Fixed: directions could be lost after taking a photo, because some phones close the app while their camera is open. The camera now opens inside the app.',
       'If the app does close partway through a photo, it picks up where you left off.'

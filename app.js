@@ -12,6 +12,12 @@ const iso = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1)
 const noon = d => new Date(d + 'T12:00:00');
 const ageOf = d => Math.max(0, Math.round((noon(iso()) - noon(d)) / 864e5));
 const day = d => { const n = ageOf(d); return n === 0 ? 'today' : n === 1 ? 'yesterday' : noon(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+const ICONS = { spin: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4', foods: 'M4 11h16a8 8 0 0 1-16 0zM8 7c0-1.5 1.5-1.5 1.5-3M13 7c0-1.5 1.5-1.5 1.5-3M8 21h8', plus: 'M12 5v14M5 12h14', shop: 'M3 4h2.5l2 11h10.500l2-8H6.5M9 19.5h.1M16.5 19.5h.1', more: 'M5 12h.1M12 12h.1M19 12h.1', dots: 'M12 5h.1M12 12h.1M12 19h.1',
+  help: 'M12 2.8a9.2 9.2 0 1 0 0 18.4a9.2 9.2 0 1 0 0-18.4M9.3 9.4a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1-1.4 2M12 17v.1', feedback: 'M4 4h16v12h-9l-5 4v-4h-2z', scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M11 8v8M14 8v8M16.5 8v8', pen: 'M4 20l1-5L16 4l4 4L9 19z', box: 'M5 9h14l-1 11H6zM4 6h16v3H4zM9 13h6', star: 'M12 3l2.7 5.8l6.3.8l-4.600 4.300l1.200 6.300L12 17l-5.600 3.200l1.200-6.300L3 9.600l6.300-.8z', gear: 'M12 8.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+  news: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', phone: 'M7 2h10v20H7zM11 18.500h2', heart: 'M12 20C2 13 5 5 9 5q2 0 3 2q1-2 3-2c4 0 7 8-3 15z', play: 'M7 4l13 8l-13 8z', check: 'M4 12l6 6L20 6', down: 'M6 9l6 6l6-6', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', note: 'M9 18V5h9v3H9M6.500 15.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5' };
+const icon = n => `<svg class="ico${n === 'more' || n === 'dots' ? ' fat' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+// One row of a menu: an icon, what it does, and what it's set to now.
+const line = (ico, text, act, id = '', now = '', more = '') => `<button class="ln" type="button" data-do="${act}" ${id ? `data-id="${id}"` : ''} ${more}>${icon(ico)}<span>${text}</span>${now ? `<small>${now}</small>` : ''}</button>`;
 const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
 const same = s => String(s).trim().toLowerCase();
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
@@ -20,7 +26,7 @@ function toast(t) { const el = $('#toast'); el.textContent = t; clearTimeout(toa
 
 /* ---------- What is saved on this phone ---------- */
 const fresh = () => ({ v: 1, foods: [], picks: [], shop: [], ideas: [], names: {}, seen: {}, skip: { day: '', ids: [] },
-  settings: { days: 3, older: true, autoShop: true, nutrition: true, motion: 'phone', sound: false, text: 'normal', look: 'diner', mode: 'phone', font: 'plain', contrast: false } });
+  settings: { days: 3, older: true, autoShop: true, nutrition: true, motion: 'phone', sound: false, text: 'normal', steps: 'one', look: 'diner', mode: 'phone', font: 'plain', contrast: false } });
 // Each look has the wheel's colors, in order around the wheel. The rest of its colors are in styles.css.
 const LOOKS = {
   diner: ['Diner', ['#c42b14', '#ffffff']], ocean: ['Ocean', ['#0b5c86', '#bfe9f2']], garden: ['Garden', ['#2f6b3a', '#f3e08a']],
@@ -131,15 +137,38 @@ function secondsIn(t) {
   return Math.min(14400, Math.round(n));
 }
 const spell = n => n % 60 ? `${n}-second` : `${n / 60}-minute`;
+const shortTime = f => { const m = wayOf(f).mins; return m ? m + ' min' : f.effort === 'ready' ? '' : EFFORT[f.effort]; };
+let stepAt = 0;
+const timerBtn = (f, t, i) => { const n = secondsIn(t); return n ? `<button class="btn timer" type="button" data-do="timer" data-sec="${n}" data-key="${f.id}:${wayOf(f).name}:${i}" data-name="${esc(f.name)}">Start ${spell(n)} timer</button>` : ''; };
 function howHtml(f) {
-  const ways = waysOf(f), w = wayOf(f), cook = !w.own && w.steps.some(t => /microwave|oven|stove|pan\b|pot\b|toast|air fryer/i.test(t));
-  return `${ways.length > 1 ? `<fieldset><legend>How do you want to make it?</legend>${radios('way', Object.fromEntries(ways.map(x => [x.name, x.name + (x.mins ? `<span class="hint">${x.mins} min</span>` : '')])), w.name)}</fieldset>` : ''}
-  <h3 style="margin-top:1rem">${w.mins ? `${timeOf(f)}. ` : ''}Start with the first step</h3>${aloudBtn()}<ul class="steps">${w.steps.map((t, i) => { const n = secondsIn(t); return `<li><label><input type="checkbox" id="st${i}"><span>${esc(t)}</span></label>${n ? `<button class="btn timer" type="button" data-do="timer" data-sec="${n}" data-name="${esc(f.name)}">Start ${spell(n)} timer</button>` : ''}</li>`; }).join('')}</ul>
-  ${cook ? `<p class="small soft">${left(f) ? 'Ovens and microwaves vary, so check before you eat.' : 'If the package gives different directions, follow the package.'}</p>` : ''}${w.own && FROM(f) === 'db' ? '<p class="small soft">From Open Food Facts, which volunteers fill in. Check these against the package before you cook.</p>' : ''}${w.own && f.stepsFrom === 'package' ? `<p class="small soft">From your photo of the package. If a number looks odd, check it.</p><div class="row"><button class="btn" type="button" data-do="seephoto" data-id="${f.id}">See the photo</button></div><div class="photo"></div>` : ''}`;
+  const ways = waysOf(f), w = wayOf(f), cook = !w.own && w.steps.some(t => /microwave|oven|stove|pan\b|pot\b|toast|air fryer/i.test(t)), all = D.settings.steps === 'all', n = w.steps.length;
+  stepAt = clamp(stepAt, 0, n - 1);
+  const why = cook ? (left(f) ? 'Ovens and microwaves vary, so check before you eat.' : 'If the package gives different directions, follow the package.') : w.own && FROM(f) === 'db' ? 'From Open Food Facts, which volunteers fill in. Check these against the package.' : w.own && FROM(f) === 'package' ? 'From your photo of the package. If a number looks odd, check it.' : '';
+  return `${ways.length > 1 ? `<fieldset><legend class="sr">How do you want to make it?</legend>${seg('way', Object.fromEntries(ways.map(x => [x.name, `<b>${x.name}</b>${x.mins ? `<small>${x.mins} min</small>` : ''}`])), w.name)}</fieldset>` : ''}
+  <div class="stephead"><p><b>${all ? `${n} steps` : `Step ${stepAt + 1} of ${n}`}</b>${ways.length < 2 && w.mins ? `, about ${w.mins} min` : ''}</p>${aloudBtn()}<button class="link" type="button" data-do="stepview">${all ? 'One at a time' : 'All steps'}</button></div>
+  ${all ? `<ul class="steps">${w.steps.map((t, i) => `<li><label><input type="checkbox" id="st${i}"><span>${esc(t)}</span></label>${timerBtn(f, t, i)}</li>`).join('')}</ul>`
+    : `<div class="pips" aria-hidden="true">${w.steps.map((_, i) => `<i ${i <= stepAt ? 'class="on"' : ''}></i>`).join('')}</div><div class="stp" id="stp" tabindex="-1"><p>${esc(w.steps[stepAt])}</p>${timerBtn(f, w.steps[stepAt], stepAt)}</div><div class="pair"><button class="btn big" type="button" data-do="stepback" ${stepAt ? '' : 'disabled'}>Back</button><button class="btn main big" type="button" data-do="stepnext">${stepAt === n - 1 ? 'Finished' : 'Done, next'}</button></div>`}
+  <p id="clockline" class="soft small" hidden></p>${why || FROM(f) === 'package' ? `<p class="small soft">${why}${FROM(f) === 'package' ? ` <button class="link inline" type="button" data-do="seephoto" data-id="${f.id}">See the photo</button>` : ''}</p><div class="photo"></div>` : ''}`;
 }
+function drawHow(focus) { const box = $('#how'), f = byId(box.dataset.id); hush(); box.innerHTML = howHtml(f); tieClock(); if (focus) (box.querySelector(focus) || box).focus?.({ preventScroll: true }); }
 function howSheet(f, good = '') {
-  const pkg = FROM(f);
-  open('How to make ' + f.name, `${good ? `<p class="good">${good}</p>` : ''}<div id="how" data-id="${f.id}">${howHtml(f)}</div>${left(f) ? '' : nutHtml(f) + pkgHtml(f) + `<button class="btn" data-do="snap" data-kind="steps" data-id="${f.id}">${pkg === 'package' ? 'Snap the directions again' : 'Snap the package directions'}</button>`}<button class="btn" data-do="edit" data-id="${f.id}">Change these steps</button>${pkg ? `<button class="btn" data-do="appsteps" data-id="${f.id}">Use the app's directions</button>` : ''}`);
+  stepAt = 0;
+  open(f.name, `${good ? `<p class="good">${good}</p>` : ''}<div id="how" data-id="${f.id}">${howHtml(f)}</div>`, null, 'Close', 'tall'); tieClock();
+}
+/* ---------- Everything else you can do with a food, behind its three dots ---------- */
+function foodMenu(f) {
+  const l = left(f), ok = ready(f), rows = [];
+  if (inStock(f) && !tooOld(f)) rows.push(line('play', 'How to make it', 'how', f.id));
+  if (!ok && f.paused) rows.push(line('spin', 'Put back on the wheel', 'unpause', f.id));
+  rows.push(line('pen', 'Edit', 'edit', f.id));
+  if (!l) rows.push(line('news', D.settings.nutrition ? 'Nutrition and package' : 'Package details', 'info', f.id), line('scan', FROM(f) === 'package' ? 'Snap the directions again' : 'Snap the directions', 'snap', f.id, '', 'data-kind="steps"'));
+  if (FROM(f)) rows.push(line('news', 'Use the app\'s directions', 'appsteps', f.id));
+  if (!l && f.qty !== 0) rows.push(line('shop', `Ran out${D.settings.autoShop ? ': add to shopping' : ''}`, 'ranout', f.id));
+  if (l && !tooOld(f)) rows.push(line('trash', 'Throw out', 'toss', f.id));
+  open(f.name, `<p class="soft">${f.sample ? 'An example. ' : ''}${pickedText(f.name)}</p><div class="lines">${rows.join('')}</div>`);
+}
+function infoSheet(f, good = '') {
+  open(f.name, `${good ? `<p class="good">${good}</p>` : ''}${(nutHtml(f) + pkgHtml(f)).replace(/<details>/g, '<details open>') || '<p>Scan this food\'s barcode to bring in its details.</p>'}`);
 }
 function pkgHtml(f) {
   const p = f.pkg; if (!p && !f.code) return '';
@@ -239,12 +268,12 @@ async function nutSheet(f, v, r) {
   <div class="nutgrid">${Object.entries(NUT).map(([k, [t, u]]) => `<div><label for="n-${k}">${t}${u ? ` (${u})` : ''}${flag(k)}</label><input id="n-${k}" name="${k}" inputmode="decimal" autocomplete="off" maxlength="7" value="${n[k] ?? ''}"></div>`).join('')}</div><p class="error" role="alert"></p><button class="btn main big" type="submit">Save</button></form>`, d => {
     const o = { serving: d.get('serving').trim(), per: d.get('per'), from: r ? 'photo' : 'you' };
     for (const k in NUT) { const t = d.get(k).trim().replace(',', '.'); if (t && !/^\d+(\.\d+)?$/.test(t)) throw `${NUT[k][0]} needs to be a number.`; o[k] = t; }
-    f.nut = cleanNut(o); remember(f); save(); endSnap(); draw(); howSheet(f, f.nut ? 'Nutrition saved.' : 'Nutrition cleared.'); sheet.querySelector('details').open = true;
+    f.nut = cleanNut(o); remember(f); save(); endSnap(); draw(); infoSheet(f, f.nut ? 'Nutrition saved.' : 'Nutrition cleared.');
   }, 'Cancel');
   if (r && SNAP?.canvas) { const c = SNAP.canvas, b = await PR.small(c); if (SNAP?.canvas === c && sheet.querySelector('.photo')) pic(sheet.querySelector('.photo'), b, 'Your photo of the label'); }
 }
 function addedSheet(f) {
-  open(`${f.name} is on the wheel`, `${f.nut && D.settings.nutrition ? `<details><summary>Nutrition</summary><div class="in">${nutTable(f.nut)}<p class="small soft">From Open Food Facts, which volunteers fill in. Check the package.</p></div></details>` : ''}${pkgHtml(f)}${FROM(f) === 'db' ? `<p>Cooking directions came with the barcode. Check them against the package while it's in your hand.</p><button class="btn main big" data-do="how" data-id="${f.id}">See the directions</button><button class="btn big" data-do="snap" data-kind="steps" data-id="${f.id}">Snap the package instead</button>` : `<p>While the package is in your hand, want to save its cooking directions too?</p><button class="btn main big" data-do="snap" data-kind="steps" data-id="${f.id}">Snap the directions</button>`}${f.nut || !D.settings.nutrition ? '' : `<button class="btn big" data-do="snap" data-kind="nut" data-id="${f.id}">Snap the nutrition label</button>`}<button class="btn big" data-do="scan">Scan another food</button>`, null, 'Done');
+  open(`${f.name} is on the wheel`, `${f.nut && D.settings.nutrition ? `<details><summary>Nutrition</summary><div class="in">${nutTable(f.nut)}<p class="small soft">From Open Food Facts, which volunteers fill in. Check the package.</p></div></details>` : ''}${pkgHtml(f)}<div class="stack">${FROM(f) === 'db' ? `<p>Cooking directions came with the barcode. Check them against the package while it's in your hand.</p><button class="btn main big" data-do="how" data-id="${f.id}">See the directions</button><button class="btn big" data-do="snap" data-kind="steps" data-id="${f.id}">Snap the package instead</button>` : `<p>While the package is in your hand, want to save its cooking directions too?</p><button class="btn main big" data-do="snap" data-kind="steps" data-id="${f.id}">Snap the directions</button>`}${f.nut || !D.settings.nutrition ? '' : `<button class="btn big" data-do="snap" data-kind="nut" data-id="${f.id}">Snap the nutrition label</button>`}<button class="btn big" data-do="scan">Scan another food</button></div>`, null, 'Done');
 }
 
 /* ---------- Read aloud ---------- */
@@ -253,7 +282,7 @@ const hush = () => { try { voice?.cancel(); } catch { /* nothing to stop */ } do
 const aloudBtn = () => voice ? '<button class="btn" type="button" data-do="aloud">Read aloud</button>' : '';
 function aloud(b) {
   const on = b.textContent === 'Stop reading'; hush(); if (on) return;
-  const box = b.closest('dialog'), text = [...box.querySelectorAll('#tour-title, #tour-text, .steps label span')].map(e => e.textContent.replace(/([^.!?])$/, '$1.')).join(' ');
+  const box = b.closest('dialog'), text = [...box.querySelectorAll('#tour-title, #tour-text, .steps label span, .stp > p')].map(e => e.textContent.replace(/([^.!?])$/, '$1.')).join(' ');
   const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = .92; u.onend = u.onerror = () => { if (b.isConnected) b.textContent = 'Read aloud'; };
   b.textContent = 'Stop reading'; voice.speak(u);
 }
@@ -264,7 +293,7 @@ const mmss = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
 function startTimer(b) {
   stopTimer();
   try { audio ||= new AudioContext(); audio.resume(); } catch { /* it will only show and buzz */ }
-  clock = { name: b.dataset.name, sec: +b.dataset.sec, end: Date.now() + b.dataset.sec * 1000, btn: b, tick: setInterval(tickTimer, 250) };
+  clock = { name: b.dataset.name, sec: +b.dataset.sec, key: b.dataset.key, end: Date.now() + b.dataset.sec * 1000, btn: b, tick: setInterval(tickTimer, 250) };
   navigator.wakeLock?.request('screen').then(w => { if (clock) awake = w; else w.release(); }).catch(() => {});
   $('#timer').innerHTML = '<span><b></b> <span id="tleft"></span></span><button class="btn" data-do="stoptimer">Stop timer</button>';
   $('#timer b').textContent = clock.name; say(`Timer started, ${spell(clock.sec).replace('-', ' ')}`); tickTimer();
@@ -272,16 +301,18 @@ function startTimer(b) {
 function tickTimer() {
   const n = Math.max(0, Math.ceil((clock.end - Date.now()) / 1000));
   $('#tleft').textContent = n ? mmss(n) + ' left' : 'Time\'s up!';
-  if (clock.btn.isConnected) clock.btn.textContent = n ? `${mmss(n)} left. Tap to stop` : 'Time\'s up! Start again';
+  clockLine(n); if (clock.btn?.isConnected) clock.btn.textContent = n ? `${mmss(n)} left. Tap to stop` : 'Time\'s up! Start again';
   if (n) return;
   clearInterval(clock.tick); const c = clock; clock = null; awake?.release().catch(() => {}); awake = null;
   $('#timer button').textContent = 'OK'; say(`Time's up for ${c.name}`); navigator.vibrate?.([400, 200, 400, 200, 400]);
   [0, 900, 1800].forEach(t => setTimeout(() => ding(true), t));
 }
 function stopTimer() {
-  if (clock) { clearInterval(clock.tick); if (clock.btn.isConnected) clock.btn.textContent = `Start ${spell(clock.sec)} timer`; clock = null; awake?.release().catch(() => {}); awake = null; }
-  $('#timer').innerHTML = '';
+  if (clock) { clearInterval(clock.tick); if (clock.btn?.isConnected) clock.btn.textContent = `Start ${spell(clock.sec)} timer`; clock = null; awake?.release().catch(() => {}); awake = null; }
+  $('#timer').innerHTML = ''; const c = $('#clockline'); if (c) c.hidden = true;
 }
+const clockLine = n => { const c = $('#clockline'); if (c) { c.hidden = clock.btn?.isConnected; c.textContent = n ? `${clock.name} timer: ${mmss(n)} left` : `Time's up for ${clock.name}!`; } };
+function tieClock() { if (!clock) return; clock.btn = [...sheet.querySelectorAll('.timer')].find(b => b.dataset.key === clock.key) || null; tickTimer(); }
 function toShop(f) { if (!left(f) && !D.shop.some(s => same(s.name) === same(f.name))) { D.shop.push({ id: newId(), foodId: f.id, name: f.name, sample: !!f.sample }); return true; } return false; }
 
 /* ---------- Examples ---------- */
@@ -308,19 +339,21 @@ function loadSamples() {
 function clearSamples() { for (const k of ['foods', 'picks', 'shop']) D[k] = D[k].filter(x => !x.sample); }
 
 /* ---------- Screens ---------- */
-const TABS = [['spin', 'Spin'], ['foods', 'Foods'], ['shop', 'Shopping'], ['picks', 'My picks'], ['settings', 'Settings']];
-let tab = 'spin', landed = null, seenNow = [], spins = 0, spinning = false, angle = 0, number = 0, period = 'all', show = 'all', openBox = '';
+const TABS = [['spin', 'Spin'], ['foods', 'Foods'], ['add', 'Add', 'plus'], ['shop', 'Shopping'], ['more', 'More']];
+let tab = 'spin', landed = null, seenNow = [], spins = 0, spinning = false, angle = 0, number = 0, period = 'all', show = 'all';
 const title = t => `<h1 tabindex="-1">${t}</h1>`;
+const topBtn = (act, name, ico, more = '') => `<button ${more} data-do="${act}" aria-label="${name}">${ico}</button>`;
 function draw(focus) {
-  applyLook();
-  const n = D.shop.length, bad = D.foods.filter(f => inStock(f) && tooOld(f)).length;
-  app.innerHTML = `<header class="top"><b>Food Roulette</b><span class="tools"><button id="sound" data-do="sound" aria-pressed="${D.settings.sound}" aria-label="Sound"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor"><path d="M9 3v11.6A3.6 3.6 0 1 0 11 18V8h7V3z"/>${D.settings.sound ? '' : '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'}</svg></button><button data-do="help" data-id="${tab}">Help</button></span></header>
+  applyLook(); document.documentElement.dataset.tab = tab;
+  const n = D.shop.length, bad = D.foods.filter(f => inStock(f) && tooOld(f)).length, here = tab === 'picks' || tab === 'settings' ? 'more' : tab;
+  const flag = { shop: n && [`, ${n} ${n === 1 ? 'item' : 'items'} to buy`, 'has', '<i></i>'], foods: bad && [`, ${bad} old ${bad === 1 ? 'leftover' : 'leftovers'} to throw out`, 'has yuck', '<i>!</i>'] };
+  app.innerHTML = `<header class="top"><b>Food Roulette</b><span class="tools">${topBtn('sound', 'Sound', `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.note}${D.settings.sound ? '' : 'M3 3l18 18'}"/></svg>`, `id="sound" aria-pressed="${D.settings.sound}"`)}${topBtn('feedback', 'Feedback', icon('feedback'))}${topBtn('help', 'Help', icon('help'), `data-id="${tab}"`)}</span></header>
   ${canSave ? '' : '<p class="banner">This browser isn\'t letting the app save. Your foods will be gone when you close it.</p>'}
   <main class="${tab}${landed && tab === 'spin' ? ' landed' : ''}">${SCREENS[tab]()}</main>
-  <nav class="tabs" aria-label="Screens">${TABS.map(([k, t]) => `<button data-do="tab" data-id="${k}" ${k === tab ? 'aria-current="page"' : ''} ${k === 'shop' && n ? 'class="has"' : k === 'foods' && bad ? 'class="has yuck"' : ''}><span>${t}</span>${k === 'shop' && n ? `<span class="sr">, ${n} ${n === 1 ? 'item' : 'items'} to buy</span>` : k === 'foods' && bad ? `<span class="sr">, ${bad} old ${bad === 1 ? 'leftover' : 'leftovers'} to throw out</span>` : ''}</button>`).join('')}</nav>`;
+  <nav class="tabs" aria-label="Main menu">${TABS.map(([k, t, ico]) => { const x = flag[k] || null, menu = k === 'add' || k === 'more'; return `<button data-do="${menu ? k + 'sheet' : 'tab'}" data-id="${k}" class="${k === 'add' ? 'add ' : ''}${x ? x[1] : ''}" ${k === here ? 'aria-current="page"' : ''} ${menu ? 'aria-haspopup="dialog"' : ''}><span class="pill">${icon(ico || k)}${x ? x[2].replace('<i', '<i aria-hidden="true"') : ''}</span><span>${t}</span>${x ? `<span class="sr">${x[0]}</span>` : ''}</button>`; }).join('')}</nav>`;
   if (focus) (app.querySelector(focus) || app.querySelector('h1'))?.focus({ preventScroll: true });
 }
-const go = t => { if (spinning) return; tab = t; landed = null; openBox = ''; draw('h1'); scrollTo(0, 0); maybeTour(t); };
+const go = t => { if (spinning) return; tab = t; landed = null; lastTap = 'h1'; close(); draw('h1'); scrollTo(0, 0); maybeTour(t); };
 
 // The wheel always has 12 even, numbered slices. The food behind a number is a surprise until it lands.
 const SLICES = 12;
@@ -337,85 +370,86 @@ function wheel() {
   <circle r="17" fill="var(--rim)"/><g stroke="var(--stud)" stroke-width="2" stroke-linecap="round" fill="none"><path d="M-4 -8V8M-7 -8V-3a3 3 0 0 0 6 0V-8"/><path d="M5 8V-8c-3 2-3 7 0 9"/></g>
   <path id="pointer" d="M-10 -117H10L0 -92Z" fill="#fff" stroke="#000" stroke-width="3" stroke-linejoin="round"/></svg></div>`;
 }
+const seg = (name, list, now) => `<div class="seg">${Object.entries(list).map(([v, t]) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${v === now ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+const SHORT = { ready: 'Ready', quick: '10 min or less', cook: 'Takes cooking' };
 const radios = (name, list, now) => `<div class="choices">${Object.entries(list).map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}" ${v === now ? 'checked' : ''}>${t}</label>`).join('')}</div>`;
 const filterText = () => [filter.when === 'any' ? '' : WHEN[filter.when], filter.effort === 'any' ? '' : filter.effort === 'ready' ? 'No cooking' : EFFORT[filter.effort]].filter(Boolean).join(', ') || 'Any food';
-const metaOf = f => [left(f) ? `Leftovers from ${day(f.made)}` : f.brand, timeOf(f), f.qty === null ? '' : amount(f)].filter(Boolean).map(esc).join(' · ');
-function ageTag(f) {
-  if (!left(f)) return '';
-  if (f.where === 'freezer') return '<span class="tag kind">Leftovers, frozen</span>';
-  const n = daysLeft(f);
-  return n < 0 ? '<span class="tag old">Too old: throw out</span>' : n === 0 ? '<span class="tag soon">Leftovers: last day</span>' : `<span class="tag ok">Leftovers: ${n} ${n === 1 ? 'day' : 'days'} left</span>`;
-}
+const metaOf = f => [left(f) ? 'Leftovers' : f.brand, wayOf(f).mins ? wayOf(f).mins + (wayOf(f).mins === 1 ? ' minute' : ' minutes') : EFFORT[f.effort], f.qty === null ? '' : amount(f)].filter(Boolean).map(esc).join(' · ');
+const ageText = f => { if (!left(f)) return ''; if (f.where === 'freezer') return 'Leftovers, frozen'; const n = daysLeft(f); return n < 0 ? `Too old, ${ageOf(f.made)} days` : n === 0 ? 'Leftovers, last day' : `Leftovers, ${n} ${n === 1 ? 'day' : 'days'} left`; };
 const MOTION = { phone: 'Same as my phone', full: 'Full spin', gentle: 'Gentle spin', off: 'Off: just show the food' };
 const swatch = k => { const c = LOOKS[k][1], n = c.length > 2 ? c : [...c, ...c, ...c, ...c]; return `<i class="swatch" style="background:conic-gradient(${n.map((x, i) => `${x} ${i * 360 / n.length}deg ${(i + 1) * 360 / n.length}deg`).join(',')})"></i>`; };
-const themePick = p => `<fieldset><legend>Color theme</legend><div class="looks">${radios(p + 'look', Object.fromEntries(Object.keys(LOOKS).map(k => [k, swatch(k) + LOOKS[k][0]])), D.settings.look)}</div></fieldset><fieldset><legend>Light or dark</legend>${radios(p + 'mode', { phone: 'Same as my phone', light: 'Light', dark: 'Dark' }, D.settings.mode)}</fieldset>`;
-const textPick = p => `<fieldset><legend>Text size</legend>${radios(p + 'text', { normal: 'Normal', large: 'Large', xl: 'Extra large' }, D.settings.text)}</fieldset><fieldset><legend>Lettering</legend>${radios(p + 'font', { plain: 'Standard', atkinson: 'Atkinson', lexend: 'Lexend' }, D.settings.font)}<span class="hint">Atkinson is made for low vision. Lexend is made for easier reading.</span></fieldset>`;
-const lookForm = p => themePick(p) + textPick(p);
+const themePick = p => `<fieldset><legend>Color theme</legend><div class="looks">${radios(p + 'look', Object.fromEntries(Object.keys(LOOKS).map(k => [k, swatch(k) + LOOKS[k][0]])), D.settings.look)}</div></fieldset><fieldset><legend>Light or dark</legend>${seg(p + 'mode', { phone: 'Like my phone', light: 'Light', dark: 'Dark' }, D.settings.mode)}</fieldset>`;
+const textPick = p => `<fieldset><legend>Text size</legend>${seg(p + 'text', { normal: 'Normal', large: 'Large', xl: 'Extra large' }, D.settings.text)}</fieldset><fieldset><legend>Lettering</legend>${seg(p + 'font', { plain: 'Standard', atkinson: 'Atkinson', lexend: 'Lexend' }, D.settings.font)}<span class="hint">Atkinson is made for low vision. Lexend is made for easier reading.</span></fieldset>`;
+const pickRow = (name, sub, main, dots, cls = '') => `<li ${cls ? `class="${cls}"` : ''}><div class="who">${name}<p>${sub}</p></div>${main}${dots}</li>`;
+const dotsBtn = (act, id, name) => `<button class="dots" data-do="${act}" data-id="${id}" aria-haspopup="dialog" aria-label="More for ${esc(name)}">${icon('dots')}</button>`;
 const SCREENS = {
   spin() {
-    const list = wheelFoods(), old = D.foods.filter(f => inStock(f) && tooOld(f)), off = skipped().filter(id => byId(id) && ready(byId(id))).length;
-    const note = old.length ? `<div class="banner"><b>${old.length === 1 ? esc(old[0].name) + ' is' : old.length + ' leftovers are'} past ${D.settings.days} ${D.settings.days === 1 ? 'day' : 'days'}.</b> ${old.length === 1 ? 'It\'s' : 'They\'re'} off the wheel. <button class="link" style="color:inherit" data-do="oldlist">Take care of ${old.length === 1 ? 'it' : 'them'}</button></div>` : '';
+    const list = wheelFoods(), off = skipped().filter(id => byId(id) && ready(byId(id))).length;
     if (landed) {
       const f = landed, usual = usualFood();
-      return `<div class="hero">${wheel()}<p class="num">Number ${number}</p><h1 tabindex="-1" class="result">${esc(f.name)}</h1><p>${metaOf(f)}</p><p>${pickedText(f.name)}</p>
-      <button class="btn main big" data-do="eat" data-id="${f.id}">Eat this</button>
-      <div class="pair"><button class="btn" data-do="spin">Spin again</button><button class="btn" data-do="nottoday" data-id="${f.id}">Not today</button></div><p><button class="link" data-do="how" data-id="${f.id}">See how to make it</button></p>
-      ${spins > 3 && usual && usual !== f ? `<p><button class="link" data-do="usual">Can't settle? Go with my usual: ${esc(usual.name)}</button></p>` : ''}</div>`;
+      return `<div class="hero">${wheel()}<div><p class="num">Number ${number}</p><h1 tabindex="-1" class="result">${esc(f.name)}</h1><p>${metaOf(f)}</p><p>${pickedText(f.name)}</p></div>
+      <button class="btn main big" data-do="eat" data-id="${f.id}">Eat this</button><div class="pair"><button class="btn" data-do="spin">Spin again</button><button class="btn" data-do="nottoday" data-id="${f.id}">Not today</button></div>
+      <div class="links"><button class="link" data-do="how" data-id="${f.id}">See how to make it</button>${spins > 3 && usual && usual !== f ? `<button class="link" data-do="usual">My usual: ${esc(usual.name)}</button>` : ''}</div></div>`;
     }
-    const why = D.foods.some(ready) ? (off && !D.foods.some(f => ready(f) && fits(f) && !skipped().includes(f.id)) ? 'Everything that fits is set to Not today or filtered out.' : 'No food fits those choices.') : D.foods.length ? 'Everything is out, paused or too old.' : 'Add a few foods, and the wheel will pick for you.';
-    return `<div class="hero">${title(list.length ? 'What should I eat?' : 'The wheel is empty')}${wheel()}
-      ${list.length ? '<button class="btn main big" data-do="spin">Spin</button>' : `<p>${why}</p>${D.foods.some(ready) ? '<button class="btn main big" data-do="clearfilters">Put everything back on the wheel</button>' : ''}`}</div>
-    <div class="under"><div id="quick"><h2>Add food</h2><form id="quickform"><div><label for="have">Type what you have</label><input id="have" name="have" maxlength="60" autocomplete="off" required></div><div class="pair"><button class="btn" type="submit" value="leftover">Add as leftovers</button><button class="btn" type="submit" value="food">Add as a food</button></div></form>
-    <div class="row"><button class="btn" data-do="scan">Scan a barcode</button><button class="btn" data-do="add" data-id="leftover">Leftovers from another day</button></div></div>${note}
-    ${offerInstall && !D.seen.install ? '<div class="banner"><b>Use it like an app.</b> It opens from your Home Screen and works without a signal.<div class="row"><button class="btn" data-do="install">Install</button><button class="btn" data-do="noinstall">Not now</button></div></div>' : ''}
-    ${hasSamples() ? '<div class="banner"><b>Some of these are examples</b> so you can see how it works. Your own foods stay when you remove them. <button class="link" style="color:inherit" data-do="clearsamples">Remove the examples</button></div>' : ''}
-    <details id="narrow" ${openBox === 'narrow' ? 'open' : ''}><summary>Narrow it down: ${filterText()}</summary><div class="in"><fieldset><legend>What for?</legend>${radios('f-when', { any: 'Anything', meal: 'Meal', snack: 'Snack' }, filter.when)}</fieldset>
-    <fieldset><legend>How much effort?</legend>${radios('f-effort', { any: 'Any', quick: EFFORT.quick, ready: 'No cooking' }, filter.effort)}</fieldset></div></details>
-    ${off ? `<p>${off} set to Not today. <button class="link" data-do="unskip">Bring ${off === 1 ? 'it' : 'them'} back</button></p>` : ''}</div>`;
+    const some = D.foods.some(ready), why = some ? 'Nothing fits right now. Foods may be filtered out or set to Not today.' : D.foods.length ? 'Everything is out, paused or too old.' : 'Add a few foods, and the wheel will pick for you.';
+    return `<div class="hero">${hasSamples() && !D.seen.exnote ? '<div class="once"><p>These are <b>example foods</b> to try.</p><button class="btn" data-do="clearsamples">Remove</button><button class="btn" data-do="keepsamples">Keep</button></div>' : ''}${title(list.length ? 'What should I eat?' : 'The wheel is empty')}${wheel()}
+      ${list.length ? '<button class="btn main big" data-do="spin">Spin</button>' : `<p>${why}</p>${some ? '<button class="btn main big" data-do="clearfilters">Put everything back</button>' : '<button class="btn main big" data-do="addsheet">Add food</button>'}`}
+      <button class="chip" data-do="filtersheet" aria-haspopup="dialog"><span class="sr">Choose from: </span>${filterText()}${off ? `, ${off} off today` : ''}${icon('down')}</button></div>`;
   },
   foods() {
-    const KINDS = { all: 'All', leftover: 'Leftovers', food: 'Packaged and other', out: 'Out or paused' };
+    const KINDS = { all: 'All', leftover: 'Leftovers', food: 'Other food', out: 'Out or paused' };
     const list = D.foods.filter(f => show === 'all' || (show === 'out' ? !ready(f) : f.kind === show)).sort((a, b) => (tooOld(b) - tooOld(a)) || (ready(b) - ready(a)) || (left(b) - left(a)) || (left(a) && left(b) ? (a.made < b.made ? -1 : 1) : a.name.localeCompare(b.name)));
-    return `${title('Foods')}<div class="row" id="addrow"><button class="btn main" data-do="scan">Scan a barcode</button><button class="btn" data-do="add" data-id="leftover">Add leftovers</button><button class="btn" data-do="add" data-id="food">Type a food</button></div>
-    ${D.foods.length > 4 ? `<div><label for="show">Show</label><select id="show">${Object.entries(KINDS).map(([k, t]) => `<option value="${k}" ${k === show ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
-    ${list.length ? `<ul class="ledger">${list.map(f => `<li${inStock(f) && tooOld(f) ? ' class="yuck"' : ''}><div class="line"><h2>${esc(f.name)}</h2><span>${amount(f)}</span></div><p class="small soft">${[f.brand, timeOf(f), WHEN[f.when]].filter(Boolean).map(esc).join(' · ')}</p>
-      ${ageTag(f)}${f.sample ? '<span class="tag kind">Example</span>' : ''}${f.qty === 0 ? '<span class="tag out">Out</span>' : ''}${f.paused ? '<span class="tag out">Paused</span>' : ''}${picksOf(f.name).length ? `<span class="tag kind">Picked ${times(picksOf(f.name).length)}</span>` : ''}
-      <div class="row">${tooOld(f) && inStock(f) ? btn('toss', f, 'Throw out', 'main') : ready(f) ? btn('eat', f, 'Eat this') : f.qty === 0 ? btn('restock', f, 'Add more') : btn('unpause', f, 'Put back on wheel')}${ready(f) ? btn('how', f, 'How to make it') : ''}${btn('edit', f, 'Edit')}${f.qty === null ? btn('ranout', f, 'Ran out') : ''}</div></li>`).join('')}</ul>`
-    : `<p class="empty">${D.foods.length ? 'Nothing here right now.' : 'No foods yet. Scan a package or type in what you have.'}</p>`}`;
+    const sub = f => tooOld(f) ? ageText(f) : [f.qty === 0 ? 'Out' : f.paused ? 'Paused' : '', ageText(f), shortTime(f), f.qty ? f.qty + ' left' : ''].filter(Boolean).join(' · ') || 'Ready to eat';
+    return `<div class="bar2">${title('Foods')}${D.foods.length ? `<select id="show" class="pick" aria-label="Show">${Object.entries(KINDS).map(([k, t]) => `<option value="${k}" ${k === show ? 'selected' : ''}>Show: ${t}</option>`).join('')}</select>` : ''}</div>
+    ${list.length ? `<ul class="ledger rows">${list.map(f => pickRow(`<h2>${esc(f.name)}</h2>`, sub(f), tooOld(f) && inStock(f) ? btn('toss', f, 'Throw out', 'main') : ready(f) ? btn('eat', f, 'Eat') : f.qty === 0 ? btn('restock', f, 'Add more') : btn('unpause', f, 'Put back'), dotsBtn('foodmenu', f.id, f.name), inStock(f) && tooOld(f) ? 'yuck' : '')).join('')}</ul>`
+    : `<p class="empty">${D.foods.length ? 'Nothing here right now.' : 'No foods yet. Tap Add to scan a package or type in what you have.'}</p>`}`;
   },
   shop() {
-    return `${title('Shopping list')}<form id="shopform"><div><label for="need">Add something to buy</label><input id="need" name="need" maxlength="60" autocomplete="off" required></div><button class="btn" type="submit">Add to list</button></form>
-    ${D.shop.length ? `<ul class="ledger">${D.shop.map(s => `<li><h2>${esc(s.name)}</h2><div class="row"><button class="btn main" data-do="bought" data-id="${s.id}" aria-label="Bought it: ${esc(s.name)}">Bought it</button><button class="btn" data-do="unshop" data-id="${s.id}" aria-label="Remove ${esc(s.name)}">Remove</button></div></li>`).join('')}</ul><button class="btn" data-do="copyshop">Send or copy the list</button>`
+    return `<div class="bar2">${title('Shopping')}${D.shop.length ? '<button class="link" data-do="copyshop">Send the list</button>' : ''}</div>
+    <form id="shopform" class="inline"><label class="sr" for="need">Add something to buy</label><input id="need" name="need" maxlength="60" autocomplete="off" placeholder="Add something to buy" required><button class="btn main" type="submit">Add</button></form>
+    ${D.shop.length ? `<ul class="ledger rows">${D.shop.map(x => pickRow(`<h2>${esc(x.name)}</h2>`, byId(x.foodId)?.qty === 0 ? 'Ran out' : 'Added by you', `<button class="btn" data-do="bought" data-id="${x.id}" aria-label="Bought it: ${esc(x.name)}">Bought it</button>`, dotsBtn('shopmenu', x.id, x.name))).join('')}</ul>`
     : `<p class="empty">Nothing to buy. ${D.settings.autoShop ? 'When a food runs out, it shows up here.' : ''}</p>`}`;
   },
   picks() {
     const from = period === 'all' ? 0 : Date.now() - period * 864e5, list = D.picks.filter(p => new Date(p.at) >= from), g = {};
     list.forEach(p => { const k = same(p.name); (g[k] ||= { name: p.name, n: 0, last: '' }).n++; if (p.at > g[k].last) { g[k].last = p.at; g[k].name = p.name; } });
     const top = Object.values(g).sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : -1)), most = top[0]?.n || 1;
-    return `${title('My picks')}${D.picks.length ? `<div><label for="period">Show</label><select id="period">${[['all', 'All time'], ['30', 'Last 30 days'], ['7', 'Last 7 days']].map(([v, t]) => `<option value="${v}" ${v === period ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-    ${top.length ? `<h2>What you pick most</h2><ol class="ledger" id="top">${top.map(t => `<li><div class="line"><h3>${esc(t.name)}</h3><b>${t.n} ${t.n === 1 ? 'time' : 'times'}</b></div><div class="bar" style="width:${100 * t.n / most}%"></div><p class="small soft">Last: ${day(iso(new Date(t.last)))}</p></li>`).join('')}</ol>` : '<p class="empty">No picks in this time.</p>'}
-    ${list.length ? `<details><summary>Every pick, newest first (${list.length})</summary><ul class="ledger">${list.slice().sort((a, b) => a.at < b.at ? 1 : -1).slice(0, 200).map(p => `<li><div class="line"><b>${esc(p.name)}</b><button class="link" data-do="unpick" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from ${when(p.at)}">Remove</button></div><p class="small soft">${when(p.at)}</p></li>`).join('')}</ul></details>` : ''}`
+    return `<div class="bar2">${title('My picks')}${D.picks.length ? `<select id="period" class="pick" aria-label="Show">${[['all', 'All time'], ['30', 'Last 30 days'], ['7', 'Last 7 days']].map(([v, t]) => `<option value="${v}" ${v === period ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}</div>
+    ${D.picks.length ? `${top.length ? `<ol class="ledger rows" id="top">${top.map(t => `<li><div class="who"><h2>${esc(t.name)}</h2><div class="bar" style="width:${100 * t.n / most}%"></div></div><p class="much"><b>${t.n} ${t.n === 1 ? 'time' : 'times'}</b><br><span class="soft small">${day(iso(new Date(t.last)))}</span></p></li>`).join('')}</ol>` : '<p class="empty">No picks in this time.</p>'}${list.length ? '<button class="btn" data-do="history">See every pick</button>' : ''}`
     : '<p class="empty">Each time you choose a food, it\'s counted here. Over time you\'ll see what you really like.</p>'}`;
   },
   settings() {
-    const s = D.settings, box = (id, t, html) => `<details id="${id}" ${openBox === id ? 'open' : ''}><summary>${t}</summary><div class="in">${html}</div></details>`;
-    const check = (k, t, h) => `<label class="check"><input type="checkbox" data-set="${k}" ${s[k] ? 'checked' : ''}><span>${t}${h ? `<span class="hint">${h}</span>` : ''}</span></label>`;
-    return `${title('Settings')}<div>
-    ${box('b-look', 'Colors and text', lookForm('set-') + check('contrast', 'High contrast', 'Black, white and strong outlines. The wheel turns black and white.'))}
-    ${box('b-sound', 'Sound and motion', `${check('sound', 'Sound', 'Clicks and a ding when you spin. Kitchen timers always ring.')}<fieldset><legend>Wheel motion</legend>${radios('set-motion', MOTION, s.motion)}</fieldset>`)}
-    ${box('b-left', 'Leftovers', `<div><label for="days">Keep leftovers on the wheel for</label><select id="days">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === s.days ? 'selected' : ''}>${n} ${n === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="hint">USDA advice is 3 to 4 days in the fridge, so 4 is the most you can set.</span></div>${check('older', 'Older leftovers come up more often', 'So less gets wasted. The slices on the wheel stay even.')}`)}
-    ${box('b-shop', 'Shopping list', check('autoShop', 'Add a food to the list when it runs out', 'Leftovers are never added.'))}
-    ${box('b-nut', 'Nutrition', check('nutrition', 'Show nutrition facts', 'You\'ll find them under How to make it. They never show on the wheel.'))}
-    ${box('b-tour', 'Setup and walkthroughs', `<p>Run any of these again whenever you like.</p><div class="row"><button class="btn" data-do="wizard">Setup wizard</button>${Object.keys(TOURS).map(k => `<button class="btn" data-do="tour" data-id="${k}">${TOURS[k].name}</button>`).join('')}</div>`)}
-    ${box('b-samples', 'Examples', `<p>Made-up foods, picks and a shopping item to try the app with. Edit an example to keep it as your own.</p><div class="row"><button class="btn" data-do="loadsamples">${hasSamples() ? 'Reset the examples' : 'Add examples'}</button>${hasSamples() ? '<button class="btn" data-do="clearsamples">Remove the examples</button>' : ''}</div>`)}
-    ${box('b-ideas', `Feedback${D.ideas.length ? ` (${D.ideas.length})` : ''}`, `<p>Write down an idea or a problem. Nothing is sent until you choose how.</p><form id="ideaform"><fieldset><legend>What is it?</legend>${radios('kind', { Idea: 'An idea', Problem: 'Something isn\'t working' }, 'Idea')}</fieldset><div><label for="idea">Tell them about it</label><textarea id="idea" name="idea" maxlength="1000" required></textarea></div><button class="btn main" type="submit">Save feedback</button></form>${D.ideas.length ? `<ul class="ledger">${D.ideas.map(i => `<li><b>${esc(i.kind)}</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(i.text)}</p><p class="small soft">${day(i.date)}</p><div class="row"><button class="btn" data-do="github" data-id="${esc(i.id)}">Send with GitHub</button><button class="btn" data-do="unidea" data-id="${esc(i.id)}">Remove</button></div></li>`).join('')}</ul><p class="hint">GitHub needs a free account, and anyone can read what's posted there. Leave out names and private details.</p><button class="btn" data-do="sendideas">Share or copy it instead</button>` : ''}`)}
-    ${box('b-install', 'Put it on your Home Screen', installHtml())}
-    ${box('b-back', 'Backup', `<p>Your foods and picks are only on this phone. Save a backup now and then, or to move to a new phone. Package photos aren't in the backup, but the directions read from them are.</p><button class="btn" data-do="backup">Save a backup file</button><div><label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json,application/json"></div>`)}
-    ${box('b-about', 'What\'s new and updates', `<p>Food Roulette, version ${VERSION}.</p><p>When there's an update, a message says what's in it. You choose when to install it.</p><button class="btn" data-do="checkupdate">Check for an update</button>${notesHtml(APP.notes, true)}<p class="small">Food names come from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, a free database anyone can add to. It gets only the barcode number. Photos are read on this phone and never sent. Everything else stays here too.</p>`)}
-    ${box('b-credits', 'Credits', creditsHtml())}
-    ${box('b-erase', 'Erase everything', '<p>Removes every food, pick, list and setting from this phone.</p><button class="btn danger" data-do="erase">Erase everything</button>')}</div>`;
+    return `${title('Settings')}<div class="lines">${Object.entries(SET).map(([k, x]) => line(x.icon, x.name, 'set', k, x.now())).join('')}</div>`;
   }
 };
+const check = (k, t, h) => `<label class="check"><input type="checkbox" data-set="${k}" ${D.settings[k] ? 'checked' : ''}><span>${t}${h ? `<span class="hint">${h}</span>` : ''}</span></label>`;
+// Each setting opens in its own panel. now() is the short answer shown beside its name.
+const SET = {
+  look: { icon: 'star', name: 'Colors', now: () => LOOKS[D.settings.look][0], html: () => themePick('set-') + check('contrast', 'High contrast', 'Black, white and strong outlines. The wheel turns black and white.') },
+  text: { icon: 'pen', name: 'Text', now: () => ({ normal: 'Normal', large: 'Large', xl: 'Extra large' })[D.settings.text], html: () => textPick('set-') },
+  sound: { icon: 'note', name: 'Sound and motion', now: () => D.settings.sound ? 'Sound on' : 'Sound off', html: () => `${check('sound', 'Sound', 'Clicks and a ding when you spin. Kitchen timers always ring.')}<fieldset><legend>Wheel motion</legend>${radios('set-motion', MOTION, D.settings.motion)}</fieldset>` },
+  left: { icon: 'box', name: 'Leftovers', now: () => D.settings.days + (D.settings.days === 1 ? ' day' : ' days'), html: () => `<div><label for="days">Keep leftovers on the wheel for</label><select id="days">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === D.settings.days ? 'selected' : ''}>${n} ${n === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="hint">USDA advice is 3 to 4 days in the fridge, so 4 is the most you can set.</span></div>${check('older', 'Older leftovers come up more often', 'So less gets wasted. The slices on the wheel stay even.')}` },
+  shop: { icon: 'shop', name: 'Shopping list', now: () => D.settings.autoShop ? 'Automatic' : 'By hand', html: () => check('autoShop', 'Add a food to the list when it runs out', 'Leftovers are never added.') },
+  nut: { icon: 'news', name: 'Nutrition', now: () => D.settings.nutrition ? 'Showing' : 'Hidden', html: () => check('nutrition', 'Show nutrition facts', 'They\'re behind the three dots on a food. They never show on the wheel.') },
+  samples: { icon: 'foods', name: 'Examples', now: () => hasSamples() ? 'Loaded' : 'Removed', html: () => `<p>Made-up foods, picks and a shopping item to try the app with. Edit an example to keep it as your own.</p><div class="row"><button class="btn" data-do="loadsamples">${hasSamples() ? 'Reset the examples' : 'Add examples'}</button>${hasSamples() ? '<button class="btn" data-do="clearsamples">Remove the examples</button>' : ''}</div>` },
+  tour: { icon: 'play', name: 'Setup and walkthroughs', now: () => '', html: () => `<div class="lines">${line('gear', 'Setup wizard', 'wizard')}${Object.keys(TOURS).map(k => line('play', TOURS[k].name, 'tour', k)).join('')}</div>` },
+  back: { icon: 'phone', name: 'Backup and erase', now: () => '', html: () => `<p>Your foods and picks are only on this phone. Save a backup now and then, or to move to a new phone. Package photos aren't in the backup, but the directions read from them are.</p><button class="btn" data-do="backup">Save a backup file</button><div><label for="restore">Restore from a backup file</label><input type="file" id="restore" accept=".json,application/json"></div><h3>Start over</h3><p>Removes every food, pick, list and setting from this phone.</p><button class="btn danger" data-do="erase">Erase everything</button>` }
+};
+const setSheet = k => open(SET[k].name, SET[k].html(), null, 'Done');
+const moreSheet = () => open('More', `<div class="lines">${line('star', 'My picks', 'tab', 'picks')}${line('gear', 'Settings', 'tab', 'settings')}${line('play', 'Walkthrough', 'tour', 'all')}${line('news', 'What\'s new', 'news', '', 'Version ' + VERSION)}${installed() ? '' : line('phone', 'Put it on your phone', 'setup')}${line('feedback', 'Send feedback', 'feedback')}${line('heart', 'Credits', 'credits')}</div>`);
+const addSheet = (good = '') => open('Add food', `${good ? `<p class="good" role="status">${esc(good)}</p>` : ''}<form id="quickform"><div><label for="have">Type what you have</label><input id="have" name="have" maxlength="60" autocomplete="off" required></div><div class="pair"><button class="btn main" type="submit" value="leftover">Add as leftovers</button><button class="btn" type="submit" value="food">Add as a food</button></div></form>
+  <div class="tiles"><button class="btn" data-do="scan">${icon('scan')}Scan a barcode</button><button class="btn" data-do="add" data-id="leftover">${icon('box')}Leftovers from another day</button></div><button class="link" data-do="add" data-id="food">Add a food with more details</button>`);
+function filterSheet() {
+  const off = skipped().filter(id => byId(id) && ready(byId(id))).length;
+  open('Choose from', `<fieldset><legend>What for?</legend>${seg('f-when', { any: 'Anything', meal: 'Meal', snack: 'Snack' }, filter.when)}</fieldset><fieldset><legend>How much effort?</legend>${seg('f-effort', { any: 'Any', quick: SHORT.quick, ready: 'No cooking' }, filter.effort)}</fieldset><p id="fits" role="status">${fitText()}</p>${off ? `<button class="btn" data-do="unskip">Bring back ${off} set to Not today</button>` : ''}`, null, 'Done');
+}
+const fitText = () => { const n = wheelFoods().length; return `${n} ${n === 1 ? 'food' : 'foods'} on the wheel`; };
+function shopMenu(x) { open(x.name, `<div class="lines">${line('check', 'Bought it', 'bought', x.id)}${line('trash', 'Remove from the list', 'unshop', x.id)}</div>`); }
+function historySheet() {
+  const from = period === 'all' ? 0 : Date.now() - period * 864e5, list = D.picks.filter(p => new Date(p.at) >= from).sort((a, b) => a.at < b.at ? 1 : -1);
+  open('Every pick, newest first', list.length ? `<ul class="ledger rows">${list.slice(0, 200).map(p => pickRow(`<h3>${esc(p.name)}</h3>`, when(p.at), `<button class="btn" data-do="unpick" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from ${when(p.at)}">Remove</button>`, '')).join('')}</ul>` : '<p>No picks in this time.</p>');
+}
+const feedbackSheet = (good = '') => open('Feedback', `${good ? `<p class="good" role="status">${good}</p>` : ''}<p>Write down an idea or a problem. Nothing is sent until you choose how.</p><form id="ideaform"><fieldset><legend class="sr">What is it?</legend>${seg('kind', { Idea: 'An idea', Problem: 'A problem' }, 'Idea')}</fieldset><div><label for="idea">Tell them about it</label><textarea id="idea" name="idea" maxlength="1000" required></textarea></div><button class="btn main big" type="submit">Save feedback</button></form>${D.ideas.length ? `<ul class="ledger">${D.ideas.map(i => `<li><b>${esc(i.kind)}</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(i.text)}</p><p class="small soft">${day(i.date)}</p><div class="row"><button class="btn" data-do="github" data-id="${esc(i.id)}">Send with GitHub</button><button class="btn" data-do="unidea" data-id="${esc(i.id)}">Remove</button></div></li>`).join('')}</ul><p class="hint">GitHub needs a free account, and anyone can read what's posted there. Leave out names and private details.</p><button class="btn" data-do="sendideas">Share or copy it instead</button>` : ''}`);
 const btn = (d, f, t, cls = '') => `<button class="btn ${cls}" data-do="${d}" data-id="${f.id}" aria-label="${t}: ${esc(f.name)}">${t}</button>`;
 const when = at => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 function usualFood() { return wheelFoods().map(f => [f, picksOf(f.name).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1])[0]?.[0]; }
@@ -485,11 +519,14 @@ function ding(always) {
 
 /* ---------- Sheets ---------- */
 let submit = null, onClose = null;
-function open(t, html, onSubmit, closeText = 'Close') {
-  sheet.innerHTML = `<h2 id="sheet-title" tabindex="-1">${esc(t)}</h2>${html}${closeText ? `<button class="btn" type="button" data-do="close">${closeText}</button>` : ''}`;
+function open(t, html, onSubmit, closeText = 'Close', size = '') {
+  sheet.className = size;
+  sheet.innerHTML = `<h2 id="sheet-title" tabindex="-1">${esc(t)}</h2>${html}<div class="foot">${closeText ? `<button class="btn" type="button" data-do="close">${closeText}</button>` : ''}</div>`;
+  const form = sheet.querySelector('form'), main = form?.querySelector('.btn.main.big[type=submit]') || sheet.querySelector(':scope > .btn[data-foot]');
+  if (main) { if (form?.contains(main)) { form.id ||= 'sheetform'; main.setAttribute('form', form.id); } main.classList.remove('big'); sheet.querySelector('.foot').append(main); }
   submit = onSubmit || null;
   if (!sheet.open) sheet.showModal();
-  sheet.scrollTop = 0; $('#sheet-title').focus();
+  sheet.scrollTop = 0; $('#sheet-title').focus({ preventScroll: true });
 }
 const close = () => { if (sheet.open) sheet.close(); };
 let lastTap = null;
@@ -509,10 +546,9 @@ function eatSheet(f) {
   }, 'Go back');
 }
 function doneSheet(f, n, listed) {
-  lastTap = null;
-  open(`${f.name} it is`, `<p><b>Picked ${times(n)} so far.</b> ${f.qty === null ? '' : f.qty ? `${f.qty} left.` : `That was the last one.${listed ? ' It\'s on your shopping list.' : ''}`}</p>
-  <div id="how" data-id="${f.id}">${howHtml(f)}</div>
-  <button class="btn main big" data-do="close">Done</button><button class="link" data-do="undoeat">Undo, I changed my mind</button>`, null, '');
+  lastTap = null; stepAt = 0;
+  open(`${f.name} it is`, `<p><b>Picked ${times(n)} so far.</b> ${f.qty === null ? '' : f.qty ? `${f.qty} left.` : `That was the last one.${listed ? ' It\'s on your shopping list.' : ''}`} <button class="link inline" data-do="undoeat">Undo</button></p>
+  <div id="how" data-id="${f.id}">${howHtml(f)}</div>`, null, 'Close', 'tall');
   onClose = () => draw('h1');
 }
 
@@ -521,11 +557,10 @@ function foodSheet(f, kind = f?.kind || 'food', pre = {}) {
   const x = f || { name: '', brand: '', qty: kind === 'leftover' ? 2 : 1, effort: guessEffort(pre.name || '', kind), when: 'any', steps: [], made: iso(), where: 'fridge', ...pre }, lo = kind === 'leftover';
   open(f ? 'Edit ' + f.name : lo ? 'Add leftovers' : 'Add a food', `<form>${pre.message ? `<p class="${pre.found ? '' : 'banner'}" id="lookup">${esc(pre.message)}</p>` : ''}
   <div><label for="name">What is it?</label><input id="name" name="name" value="${esc(x.name)}" maxlength="60" autocomplete="off" required></div>
-  ${stepper('qty', lo ? 'How many portions?' : 'How many times could you eat it?', x.qty ?? 1)}
-  ${lo ? `<div><label for="made">When was it made?</label><input id="made" name="made" type="date" value="${x.made}" max="${iso()}" required></div><fieldset><legend>Where is it?</legend>${radios('where', { fridge: 'Fridge', freezer: 'Freezer' }, x.where || 'fridge')}<span class="hint">When you thaw it, change this to Fridge and set the date to that day.</span></fieldset>`
-    : `<label class="check"><input type="checkbox" name="uncounted" ${x.qty === null ? 'checked' : ''}><span>Don't count this one<span class="hint">For things like cereal. You'll tap Ran out instead.</span></span></label>`}
-  <fieldset><legend>How much effort is it?</legend>${radios('effort', EFFORT, x.effort)}</fieldset>
-  <details><summary>More choices</summary><div class="in"><fieldset><legend>Good for</legend>${radios('when', WHEN, x.when)}</fieldset>
+  ${lo ? `<div class="two">${stepper('qty', 'Portions', x.qty ?? 1)}<div><label for="made">Made on</label><input id="made" name="made" type="date" value="${x.made}" max="${iso()}" required></div></div><fieldset><legend>Where is it?</legend>${seg('where', { fridge: 'Fridge', freezer: 'Freezer' }, x.where || 'fridge')}<span class="hint">When you thaw it, change this to Fridge and set the date to that day.</span></fieldset>`
+    : `${stepper('qty', 'How many times could you eat it?', x.qty ?? 1)}<label class="check"><input type="checkbox" name="uncounted" ${x.qty === null ? 'checked' : ''}><span>Don't count this one<span class="hint">For things like cereal. You'll tap Ran out instead.</span></span></label>`}
+  <fieldset><legend>How much effort is it?</legend>${seg('effort', SHORT, x.effort)}</fieldset>
+  <details><summary>More choices</summary><div class="in"><fieldset><legend>Good for</legend>${seg('when', { any: 'Either', meal: 'Meal', snack: 'Snack' }, x.when)}</fieldset>
   <div><label for="guide">Directions to use <span class="hint">Change this if the app guesses wrong.</span></label><select id="guide" name="guide"><option value="">Match the name for me</option>${GUIDES.filter(g => g.kind === kind).map(g => `<option value="${g.key}" ${g.key === x.guide ? 'selected' : ''}>${g.name}</option>`).join('')}</select></div>
   <div><label for="steps">Your own steps <span class="hint">One on each line. Leave empty to use the app's directions. A step that says 3 minutes gets a timer.</span></label><textarea id="steps" name="steps" maxlength="2000">${esc(x.steps.join('\n'))}</textarea><button class="btn" type="button" data-do="fillsteps" data-id="${kind}" style="margin-top:.5rem">Copy the app's directions here to edit</button></div>
   ${f ? `<label class="check"><input type="checkbox" name="paused" ${f.paused ? 'checked' : ''}><span>Pause: keep it, but off the wheel</span></label>` : ''}</div></details>
@@ -675,61 +710,61 @@ function wizard(n = 0) {
 
 /* ---------- Walkthroughs ---------- */
 const TOURS = {
-  all: { name: 'Walkthrough of the whole app', steps: [
+  all: { name: 'The whole app', steps: [
     ['h1', 'Can\'t decide what to eat?', 'Let the wheel decide. It only shows numbers, so there\'s nothing to weigh up first.', 'spin'],
     ['.hero .btn.main', 'Tap Spin', 'The wheel lands on a number, then shows you one food you already have. Spin again as often as you like.', 'spin'],
-    ['#quick', 'Add food in seconds', 'Type what you have, like last night\'s dinner, or scan a barcode. It goes on the wheel right away.', 'spin'],
-    ['.ledger, .empty', 'Know how to make it', 'Foods lists everything you have. Tap How to make it for steps, times and timers. You can snap a package\'s own directions, too.', 'foods'],
+    ['nav [data-id=add]', 'Add food from anywhere', 'Type what you have, like last night\'s dinner, or scan a barcode. It goes on the wheel right away.', 'spin'],
+    ['.ledger > :first-child, .empty', 'See what you have', 'Tap Eat to have something without spinning. The three dots hold the rest, like how to make it.', 'foods'],
     ['#shopform', 'Never run out', 'When you eat the last one, it goes on your shopping list by itself.', 'shop'],
-    ['h1', 'Learn what you like', 'Every food you say yes to is counted here, so your favorites rise to the top.', 'picks'],
-    ['#b-look', 'Make it yours', 'Pick a color theme, text size and sounds. Help, at the top of every screen, has this walkthrough and What\'s new.', 'settings']] },
-  spin: { name: 'How to spin', steps: [
-    ['h1', 'Let the wheel decide', 'The wheel only shows numbers, so there\'s nothing to weigh up first. Tap one button and you have an answer.'],
-    ['.hero .btn.main', 'One big button', 'Tap Spin to land on a number, and it shows you one food. Spin again as many times as you like. Not today keeps a food off the wheel until tomorrow.'],
-    ['#quick', 'Put food on the wheel', 'Type anything you have, like last night\'s dinner, and tap Add as leftovers. It goes on the wheel right away. You can scan packages too.'],
-    ['#narrow', 'Only if you want to', 'Narrow it down to a meal, a snack or no cooking. Leave it alone and every food has a chance.']] },
-  foods: { name: 'How to add food', steps: [
+    ['nav [data-id=more]', 'The rest is under More', 'My picks shows what you like most. Settings has themes, text size and sounds.', 'spin'],
+    ['header .tools', 'Help is always here', 'The question mark has Help. The speech bubble is for feedback, and the music note turns sound on.', 'spin']] },
+  spin: { name: 'Spinning', steps: [
+    ['h1', 'Let the wheel decide', 'There are only numbers, so there\'s nothing to weigh up. Tap one button and you have an answer.'],
+    ['.hero .btn.main', 'One big button', 'Tap Spin to land on a number, and it shows you one food. Not today keeps a food off the wheel until tomorrow.'],
+    ['.chip', 'Only if you want to', 'Choose just meals, snacks or no cooking. Leave it alone and every food has a chance.']] },
+  foods: { name: 'Your foods', steps: [
     ['h1', 'Everything you could eat', 'If it\'s on this screen and not out, it can come up on the wheel.'],
-    ['#addrow', 'Scan or type', 'Point the camera at a barcode and the name fills in. Scan the same food again later to add more.'],
-    ['.ledger', 'Colors and words', 'Green leftovers are good for now, orange means last day, and red means throw it out. Tap How to make it for steps and times. Tap Edit to change anything.']] },
-  shop: { name: 'How shopping works', steps: [
+    ['.ledger > :first-child, .empty', 'One main button each', 'Tap Eat to have it. Sickly green means throw it out. The three dots have directions, nutrition and Edit.'],
+    ['nav [data-id=add]', 'Add more', 'Scan a package, or type leftovers. Scan the same food again to add to your count.']] },
+  shop: { name: 'Shopping', steps: [
     ['h1', 'It builds itself', 'When you eat the last one, it goes on this list, so you don\'t have to remember.'],
-    ['.ledger, .empty', 'Bought it', 'Tap Bought it when you get home, and it goes back on the wheel.']] },
-  picks: { name: 'How picks are counted', steps: [
+    ['.ledger > :first-child, .empty', 'Bought it', 'Tap Bought it when you get home, and it goes back on the wheel.']] },
+  picks: { name: 'My picks', steps: [
     ['h1', 'See what you really like', 'Every food you say yes to is counted here. Spins you skip aren\'t.'],
     ['#top, .empty', 'Favorites rise to the top', 'Use this to decide what to buy more of.']] }
 };
 let T = null;
-function tourTab(t) { if (tab !== t || landed) { tab = t; landed = null; openBox = ''; draw(); } }
+function tourTab(t) { if (tab !== t || landed) { tab = t; landed = null; draw(); } }
 function startTour(k) { close(); if (spinning) return; tourTab(TOURS[k].steps[0][3] || k); T = { k, i: 0 }; showTour(); }
-function maybeTour(k) { if (sheet.open || tour.open || !D.seen.wizard) return; if (!D.seen.all) startTour('all'); }
+function maybeTour(k) { if (sheet.open || tour.open || !D.seen.wizard) return; if (!D.seen.all2) startTour('all'); }
 function showTour() {
   hush();
   const whole = T.k === 'all', list = whole ? TOURS.all.steps : TOURS[T.k].steps.filter(s => app.querySelector(s[0])), s = list[T.i];
   if (whole) tourTab(s[3]);
   document.querySelectorAll('.spot').forEach(e => e.classList.remove('spot'));
   const el = app.querySelector(s[0]) || app.querySelector('h1'); el.classList.add('spot');
-  scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - 90));
+  scrollTo(0, el.closest('nav, header') ? 0 : Math.max(0, el.getBoundingClientRect().top + scrollY - 90));
+  tour.className = el.getBoundingClientRect().top > innerHeight * .45 ? 'up' : ''; // never cover what it's pointing at
   tour.innerHTML = `<p class="soft small">${T.i + 1} of ${list.length}</p><progress max="${list.length}" value="${T.i + 1}" aria-hidden="true"></progress><h2 id="tour-title" tabindex="-1">${s[1]}</h2><p id="tour-text">${s[2]}</p><div class="row"><button class="btn main" data-do="tournext">${T.i === list.length - 1 ? 'Got it' : 'Next'}</button>${T.i ? '<button class="btn" data-do="tourback">Back</button>' : ''}${T.i < list.length - 1 ? '<button class="btn" data-do="tourend">Skip</button>' : ''}${aloudBtn()}</div>`;
   if (!tour.open) tour.showModal(); $('#tour-title').focus(); T.last = T.i === list.length - 1;
 }
-tour.addEventListener('close', () => { hush(); const whole = T?.k === 'all'; if (T) { D.seen[T.k] = true; save(); T = null; } document.querySelectorAll('.spot').forEach(e => e.classList.remove('spot')); if (whole) tourTab('spin'); scrollTo(0, 0); app.querySelector('h1')?.focus({ preventScroll: true });
+tour.addEventListener('close', () => { hush(); const whole = T?.k === 'all'; if (T) { D.seen[T.k] = true; if (whole) D.seen.all2 = true; save(); T = null; } document.querySelectorAll('.spot').forEach(e => e.classList.remove('spot')); if (whole) tourTab('spin'); scrollTo(0, 0); app.querySelector('h1')?.focus({ preventScroll: true });
   if (whole && !D.seen.setup && !installed() && !window.claude) { D.seen.setup = true; save(); installSheet(); } });
 
 /* ---------- Help ---------- */
 const HELP = {
-  spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, type it under the wheel and tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Leftovers from another day</b> and pick the date.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel always has 12 even, numbered slices. The food behind the number is a surprise until it lands, so there\'s nothing to worry over first.', 'Numbers are shuffled every spin. No number is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
-  foods: ['Foods', ['<b>Scan a barcode</b> to add a package. The name is looked up online. If it isn\'t found, type it once and the app remembers.', 'Scan a food you already have to add more of it.', 'Under <b>How to make it</b>, tap <b>Snap the package directions</b> to use the package\'s own steps. Check the numbers before you save, because a photo can be misread. If the app closes partway, open it again and it picks up where you left off.', '<b>Nutrition</b> is there too. It comes from the barcode when it\'s on file, or you can snap the label.', '<b>Package details</b> shows allergens, storage and ingredients for scanned foods, when someone has filled them in. Always read the package if an allergy matters.', '<b>Add leftovers</b> needs a name, portions and the day it was made.', 'When leftovers need to be cleaned out of the fridge, <b>Foods</b> turns a sickly green with an exclamation mark at the bottom of the screen. Those leftovers are green at the top of this list.', 'Leftovers past your limit come off the wheel. Throw them out, even if they look fine.', 'If a food isn\'t worth counting, choose <b>Don\'t count this one</b> and tap <b>Ran out</b> when it\'s gone.', 'Open <b>Edit</b>, then <b>More choices</b>, to pick different directions, write your own steps or pause a food.', 'The app doesn\'t keep foods with allergens off the wheel, and it doesn\'t check package dates. Read the label.']],
-  shop: ['Shopping list', ['Foods land here when they run out. You can turn that off in Settings.', 'When there\'s something to buy, <b>Shopping</b> is highlighted with a dot at the bottom of the screen.', 'Type anything else you need to buy.', '<b>Bought it</b> asks how many you got and puts the food back on the wheel.', 'Send the list to someone, or copy it into a message.']],
-  picks: ['My picks', ['Every time you confirm a food, it counts as one pick.', 'Longer bars are foods you pick more.', 'Leftovers with the same name are counted together.', 'Remove a pick if you didn\'t eat it after all. That doesn\'t change how many you have left.']],
-  settings: ['Settings', ['Tap a heading to open it.', '<b>Colors and text</b> has six themes, light and dark, text sizes, lettering and high contrast.', '<b>Sound and motion</b> turns sound on, or stops the wheel from spinning.', '<b>Setup and walkthroughs</b> runs the setup wizard or any walkthrough again.', 'Open <b>Examples</b> to add or remove the made-up foods.', 'Save a backup file. Your foods are only on this phone, so clearing your browser data erases them.', '<b>Feedback</b> is for ideas and problems. Nothing is sent until you choose how.', '<b>Put it on your Home Screen</b> has steps for each kind of phone.', '<b>What\'s new and updates</b> lists every change.']]
+  spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, tap <b>Add</b> at the bottom, type it, then tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Add</b>, then <b>Leftovers from another day</b>.', 'The button under Spin narrows the wheel to meals, snacks or no cooking.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', 'Steps show one at a time. Tap <b>All steps</b> to see the whole list, and the app remembers which you like.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel always has 12 even, numbered slices. The food behind the number is a surprise until it lands, so there\'s nothing to worry over first.', 'Numbers are shuffled every spin. No number is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
+  foods: ['Foods', ['Tap <b>Eat</b> to have a food without spinning. Its <b>three dots</b> have how to make it, Edit, nutrition and the rest.', 'Tap <b>Add</b>, then <b>Scan a barcode</b>, to add a package. The name is looked up online. If it isn\'t found, type it once and the app remembers.', 'Scan a food you already have to add more of it.', 'Behind the three dots, tap <b>Snap the directions</b> to use the package\'s own steps. Check the numbers before you save, because a photo can be misread. If the app closes partway, open it again and it picks up where you left off.', '<b>Nutrition and package</b> is there too. Nutrition comes from the barcode when it\'s on file, or you can snap the label.', 'It also shows allergens, storage and ingredients for scanned foods, when someone has filled them in. Always read the package if an allergy matters.', 'When leftovers need to be cleaned out of the fridge, <b>Foods</b> turns a sickly green with an exclamation mark at the bottom of the screen. Those leftovers are green at the top of this list.', 'Leftovers past your limit come off the wheel. Throw them out, even if they look fine.', 'If a food isn\'t worth counting, choose <b>Don\'t count this one</b> and tap <b>Ran out</b>, behind the three dots, when it\'s gone.', 'Open <b>Edit</b>, then <b>More choices</b>, to pick different directions, write your own steps or pause a food.', 'The app doesn\'t keep foods with allergens off the wheel, and it doesn\'t check package dates. Read the label.']],
+  shop: ['Shopping list', ['Foods land here when they run out. You can turn that off in Settings.', 'When there\'s something to buy, <b>Shopping</b> turns yellow with a red dot at the bottom of the screen.', 'Type anything else you need to buy.', '<b>Bought it</b> asks how many you got and puts the food back on the wheel.', '<b>Send the list</b> shares it, or copies it for a message. The three dots remove one item.']],
+  picks: ['My picks', ['Every time you confirm a food, it counts as one pick.', 'Longer bars are foods you pick more.', 'Leftovers with the same name are counted together.', '<b>See every pick</b> lets you remove one if you didn\'t eat it after all. That doesn\'t change how many you have left.']],
+  settings: ['Settings', ['Tap a setting to open it. The word beside it shows how it\'s set now.', '<b>Colors</b> has six themes, light and dark, and high contrast. <b>Text</b> has sizes and lettering.', '<b>Sound and motion</b> turns sound on, or stops the wheel from spinning.', '<b>Setup and walkthroughs</b> in Settings runs the setup wizard or any walkthrough again.', 'Open <b>Examples</b> to add or remove the made-up foods.', 'Save a backup file. Your foods are only on this phone, so clearing your browser data erases them.', '<b>Feedback</b> is for ideas and problems. Nothing is sent until you choose how.', '<b>Put it on your Home Screen</b> has steps for each kind of phone.', '<b>What\'s new and updates</b> lists every change.']]
 };
 function helpSheet(k) {
   const topics = [k, ...Object.keys(HELP).filter(x => x !== k)];
   open('Help', `<button class="btn main big" data-do="tour" data-id="all">Show me the walkthrough</button>
   <div>${topics.map((x, i) => `<details><summary>${HELP[x][0]}${i ? '' : ' (this screen)'}</summary><div class="in">${helpList(x)}${TOURS[x] ? `<button class="btn" data-do="tour" data-id="${x}">Walk me through this screen</button>` : ''}</div></details>`).join('')}
   <details><summary>Updates</summary><div class="in"><p>The app looks for updates when you open it online. When one is ready, a message says what it brings. Nothing changes until you tap Update now, and your foods stay as they are.</p></div></details></div>
-  <div class="menu"><button class="btn" data-do="news">What's new</button><button class="btn" data-do="setup">Put it on your phone</button><button class="btn" data-do="feedback">Send feedback</button><button class="btn" data-do="wizard">Run setup again</button><button class="btn" data-do="credits">Credits</button></div><p class="soft small">Food Roulette, version ${VERSION}</p>`);
+  <div class="menu"><button class="btn" data-do="news">What's new</button><button class="btn" data-do="setup">Put it on your phone</button><button class="btn" data-do="feedback">Send feedback</button><button class="btn" data-do="credits">Credits</button></div><p class="soft small">Food Roulette, version ${VERSION}</p>`);
 }
 function newsSheet(just) {
   open(just ? 'You\'re up to date' : 'What\'s new', `<p>You have version ${VERSION}.</p>${notesHtml(just ? APP.notes.slice(0, 1) : APP.notes)}${just ? '' : '<button class="btn main big" data-do="checkupdate">Check for updates</button>'}`, null, just ? 'Got it' : 'Close');
@@ -750,7 +785,7 @@ function installHtml() {
   return `<p>It opens from its own icon and works without a signal.${ios ? ' Do this before you add your foods, because the installed app keeps its own list.' : ''}</p>${offerInstall ? '<button class="btn main big" data-do="install">Install now</button>' : ''}${W.sort((a, b) => b[2] - a[2]).map(w => `<h2>${w[0]}</h2><ol class="tips">${w[1].map(t => `<li>${t}</li>`).join('')}</ol>`).join('')}`;
 }
 async function install() { const o = offerInstall; if (!o) return; offerInstall = null; o.prompt(); try { await o.userChoice; } catch { /* closed */ } draw('h1'); }
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); offerInstall = e; if (!sheet.open && !tour.open && !spinning && !landed && tab === 'spin' && document.activeElement?.id !== 'have') draw(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); offerInstall = e; });
 addEventListener('appinstalled', () => { offerInstall = null; toast('Installed. Look for Food Roulette on your Home Screen.'); });
 
 /* ---------- Sharing and backup ---------- */
@@ -775,24 +810,26 @@ const later = f => { save(); draw(f); };
 const DO = {
   tab: b => go(b.dataset.id), spin, skipspin: () => spin.reveal?.(), motion: b => { D.settings.motion = b.dataset.id; save(); lastTap = null; onClose = spin; close(); }, eat: b => eatSheet(byId(b.dataset.id)), usual: () => eatSheet(usualFood()),
   nottoday: b => { D.skip = { day: iso(), ids: [...skipped(), b.dataset.id] }; const n = byId(b.dataset.id).name; landed = null; save(); if (wheelFoods().length) { spin(); toast(n + ' is off until tomorrow.'); } else draw('h1'); },
-  unskip: () => { D.skip = { day: '', ids: [] }; later('h1'); }, clearfilters: () => { filter = { when: 'any', effort: 'any' }; D.skip = { day: '', ids: [] }; later('h1'); },
-  oldlist: () => { show = 'all'; go('foods'); }, scan: scanSheet, add: b => foodSheet(null, b.dataset.id), edit: b => foodSheet(byId(b.dataset.id)), restock: b => restockSheet(byId(b.dataset.id)),
-  unpause: b => { byId(b.dataset.id).paused = false; later('h1'); },
-  ranout: b => { const f = byId(b.dataset.id); f.qty = 0; f.wasUncounted = true; const l = D.settings.autoShop && toShop(f); later('h1'); toast(f.name + (l ? ' is on your shopping list.' : ' is marked out.')); },
+  unskip: () => { D.skip = { day: '', ids: [] }; close(); later('h1'); }, clearfilters: () => { filter = { when: 'any', effort: 'any' }; D.skip = { day: '', ids: [] }; later('h1'); },
+  scan: scanSheet, add: b => foodSheet(null, b.dataset.id), edit: b => foodSheet(byId(b.dataset.id)), restock: b => restockSheet(byId(b.dataset.id)),
+  unpause: b => { byId(b.dataset.id).paused = false; close(); later('h1'); },
+  ranout: b => { const f = byId(b.dataset.id); f.wasUncounted = f.qty === null; f.qty = 0; close(); const l = D.settings.autoShop && toShop(f); later('h1'); toast(f.name + (l ? ' is on your shopping list.' : ' is marked out.')); },
   toss: b => { const f = byId(b.dataset.id); ask(`Throw out ${f.name}?`, `It was made ${day(f.made)}. This takes it off your list. Your past picks stay.`, 'Yes, it\'s gone', () => { D.foods = D.foods.filter(x => x !== f); later('h1'); toast(f.name + ' is gone.'); }); },
   remove: b => { const f = byId(b.dataset.id); ask(`Remove ${f.name}?`, 'It comes off your list. Your past picks stay.', 'Remove', () => { D.foods = D.foods.filter(x => x !== f); if (!f.code) PR.photos.drop(f.id).catch(() => {}); landed = null; later('h1'); }, 'danger'); },
   bought: b => { const s = D.shop.find(x => x.id === b.dataset.id), f = byId(s.foodId) || D.foods.find(x => !left(x) && same(x.name) === same(s.name));
-    if (f?.wasUncounted && f.qty === 0) { f.qty = null; delete f.wasUncounted; D.shop = D.shop.filter(x => x !== s); later('h1'); return toast(f.name + ' is back on the wheel.'); }
+    if (f?.wasUncounted && f.qty === 0) { close(); f.qty = null; delete f.wasUncounted; D.shop = D.shop.filter(x => x !== s); later('h1'); return toast(f.name + ' is back on the wheel.'); }
     f ? restockSheet(f, s.id) : foodSheet(null, 'food', { name: s.name }); },
-  unshop: b => { D.shop = D.shop.filter(x => x.id !== b.dataset.id); later('h1'); }, copyshop: () => send('Shopping list', D.shop.map(s => '- ' + s.name).join('\n')),
-  unpick: b => { D.picks = D.picks.filter(p => p.id !== b.dataset.id); later('h1'); toast('Pick removed.'); }, undoeat: () => doneSheet.undo(),
-  help: b => helpSheet(b.dataset.id), news: () => newsSheet(), setup: installSheet, credits: () => open('Credits', creditsHtml()), feedback: () => { close(); tab = 'settings'; landed = null; openBox = 'b-ideas'; draw('#b-ideas summary'); $('#b-ideas').scrollIntoView(); },
+  unshop: b => { close(); D.shop = D.shop.filter(x => x.id !== b.dataset.id); later('h1'); }, copyshop: () => send('Shopping list', D.shop.map(s => '- ' + s.name).join('\n')),
+  unpick: b => { D.picks = D.picks.filter(p => p.id !== b.dataset.id); save(); draw(); historySheet(); }, undoeat: () => doneSheet.undo(),
+  help: b => helpSheet(b.dataset.id), news: () => newsSheet(), setup: installSheet, credits: () => open('Credits', creditsHtml()), feedback: () => feedbackSheet(),
+  moresheet: moreSheet, addsheet: () => { if (!spinning) addSheet(); }, filtersheet: filterSheet, foodmenu: b => foodMenu(byId(b.dataset.id)), shopmenu: b => shopMenu(D.shop.find(x => x.id === b.dataset.id)), info: b => infoSheet(byId(b.dataset.id)), set: b => setSheet(b.dataset.id), history: historySheet,
+  stepnext: () => { const f = byId($('#how').dataset.id); if (stepAt >= wayOf(f).steps.length - 1) return close(); stepAt++; drawHow('#stp'); }, stepback: () => { stepAt--; drawHow('#stp'); }, stepview: () => { D.settings.steps = D.settings.steps === 'all' ? 'one' : 'all'; save(); drawHow('[data-do=stepview]'); }, keepsamples: () => { D.seen.exnote = true; later('h1'); toast('You can remove them later in Settings.'); },
   tour: b => startTour(b.dataset.id), tournext: () => { if (T.last) tour.close(); else { T.i++; showTour(); } }, tourback: () => { T.i--; showTour(); }, tourend: () => tour.close(),
-  loadsamples: () => { loadSamples(); landed = null; later('h1'); toast('Examples added.'); },
-  clearsamples: () => ask('Remove the examples?', 'Your own foods and picks stay.', 'Remove the examples', () => { clearSamples(); landed = null; seenNow = []; later('h1'); toast('Examples removed.'); }),
+  loadsamples: () => { close(); loadSamples(); landed = null; later('h1'); toast('Examples added.'); },
+  clearsamples: () => ask('Remove the examples?', 'Your own foods and picks stay.', 'Remove the examples', () => { clearSamples(); D.seen.exnote = true; landed = null; seenNow = []; later('h1'); toast('Examples removed.'); }),
   how: b => howSheet(byId(b.dataset.id)), timer: b => { if (clock && clock.btn === b) stopTimer(); else startTimer(b); }, stoptimer: stopTimer,
   fillsteps: b => { const q = k => sheet.querySelector(`[name=${k}]:checked`)?.value; $('#steps').value = wayOf({ name: $('#name').value, kind: b.dataset.id, guide: $('#guide').value, effort: q('effort'), where: q('where'), steps: [] }).steps.join('\n'); $('#steps').focus(); },
-  aloud, install, noinstall: () => { D.seen.install = true; later('h1'); toast('You can install it later from Settings.'); },
+  aloud, install,
   sound: () => { const s = D.settings; s.sound = !s.sound; save(); const y = scrollY; if (!spinning) { draw('#sound'); scrollTo(0, y); } if (s.sound) ding(); else { if (!clock) try { audio?.suspend(); } catch { /* already quiet */ } $('#sound').classList.add('flash'); } toast(s.sound ? 'Sound is on.' : 'Sound is off.'); },
   github: b => { const i = D.ideas.find(x => x.id === b.dataset.id), a = document.createElement('a'); a.href = `${APP.feedback}?title=${encodeURIComponent(`${i.kind}: ${i.text.replace(/\s+/g, ' ').slice(0, 60)}`)}&body=${encodeURIComponent(`${i.text}\n\nFood Roulette, version ${VERSION}`)}`; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
   seenew: () => waiting && updateSheet(), later: () => { close(); toast('OK. The message will stay at the top until you\'re ready.'); },
@@ -802,7 +839,7 @@ const DO = {
   wizard: () => wizard(0), wizback: () => wizard(wiz - 1), close, backup, checkupdate: () => checkUpdate(true), update: applyUpdate,
   less: b => { const i = $('#' + b.dataset.id); i.value = Math.max(0, (+i.value || 0) - 1); say(i.value); }, more: b => { const i = $('#' + b.dataset.id); i.value = Math.min(99, (+i.value || 0) + 1); say(i.value); },
   light: async b => { const on = b.textContent === 'Light on'; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); b.textContent = on ? 'Light off' : 'Light on'; } catch { b.hidden = true; } },
-  unidea: b => { D.ideas = D.ideas.filter(i => i.id !== b.dataset.id); openBox = 'b-ideas'; later('#b-ideas summary'); }, sendideas: () => send('Food Roulette requests', `Food Roulette version ${VERSION}\n\n` + D.ideas.map(i => `${i.kind} (${i.date}): ${i.text}`).join('\n\n')),
+  unidea: b => { D.ideas = D.ideas.filter(i => i.id !== b.dataset.id); save(); feedbackSheet(); }, sendideas: () => send('Food Roulette requests', `Food Roulette version ${VERSION}\n\n` + D.ideas.map(i => `${i.kind} (${i.date}): ${i.text}`).join('\n\n')),
   erase: () => ask('Erase everything?', 'Every food, pick and list on this phone will be gone. This can\'t be undone unless you saved a backup.', 'Erase everything', () => { PR.photos.clear().catch(() => {}); D = fresh(); D.seen.samples = true; landed = null; save(); tab = 'spin'; draw(); wizard(0); }, 'danger')
 };
 document.addEventListener('click', e => {
@@ -817,24 +854,24 @@ document.addEventListener('submit', e => {
     const twin = !lo && D.foods.find(x => !left(x) && same(x.name) === same(n));
     if (twin) { if (twin.qty !== null) twin.qty = Math.min(99, twin.qty + 1); twin.paused = false; twin.sample = false; D.shop = D.shop.filter(s => same(s.name) !== same(n)); }
     else D.foods.push({ id: newId(), kind: lo ? 'leftover' : 'food', name: n, brand: '', code: '', qty: 1, effort: guessEffort(n, lo ? 'leftover' : 'food'), when: 'any', steps: [], made: iso(), where: 'fridge', paused: false });
-    later('#have'); return toast(lo ? `${n} is on the wheel: 1 portion, made today. Change that in Foods.` : `${n} is on the wheel.`);
+    save(); draw(); addSheet(lo ? `${n} is on the wheel: 1 portion, made today.` : `${n} is on the wheel.`); say(n + ' is on the wheel'); $('#have').focus(); return;
   }
   if (f.id === 'shopform') { const n = d.get('need').trim(); if (!n) return; if (D.shop.some(s => same(s.name) === same(n))) return toast(n + ' is already on the list.'); D.shop.push({ id: newId(), foodId: D.foods.find(x => !left(x) && same(x.name) === same(n))?.id || '', name: n }); later('#need'); return toast(n + ' added.'); }
-  if (f.id === 'ideaform') { const t = d.get('idea').trim(); if (!t) return; D.ideas.unshift({ id: newId(), kind: d.get('kind'), text: t, date: iso() }); openBox = 'b-ideas'; later('#b-ideas summary'); return toast('Saved. Send it when you\'re ready.'); }
+  if (f.id === 'ideaform') { const t = d.get('idea').trim(); if (!t) return; D.ideas.unshift({ id: newId(), kind: d.get('kind'), text: t, date: iso() }); save(); return feedbackSheet('Saved. Send it when you\'re ready.'); }
   if (!submit) return;
   const er = f.querySelector('.error'); if (er) er.textContent = '';
   try { submit(d, f, e.submitter?.value === 'again'); } catch (x) { if (typeof x !== 'string') throw x; er.textContent = x; }
 });
 document.addEventListener('change', e => {
   const t = e.target, s = D.settings;
-  if (t.name === 'f-when' || t.name === 'f-effort') { filter[t.name.slice(2)] = t.value; openBox = 'narrow'; draw(`[name=${t.name}][value=${t.value}]`); say(wheelFoods().length + ' foods on the wheel'); }
+  if (t.name === 'f-when' || t.name === 'f-effort') { filter[t.name.slice(2)] = t.value; landed = null; draw(); $('#fits').textContent = fitText(); }
   else if (/^set-/.test(t.name)) { s[t.name.slice(4)] = t.value; save(); applyLook(); if (sheet.open) draw(); }
-  else if (t.name === 'way') { const box = $('#how'), f = byId(box.dataset.id); f.way = t.value; save(); if (clock && box.contains(clock.btn)) stopTimer(); box.innerHTML = howHtml(f); [...box.querySelectorAll('[name=way]')].find(x => x.checked)?.focus(); if (!landed || landed === f) draw(); }
+  else if (t.name === 'way') { const box = $('#how'), f = byId(box.dataset.id); f.way = t.value; save(); stepAt = 0; drawHow('[name=way]:checked'); if (!landed || landed === f) draw(); }
   else if (t.name === 'effort') t.form.dataset.effort = 'set';
   else if (t.id === 'name' && sheet.contains(t) && !t.form.dataset.effort && !sheet.querySelector('[data-do=remove]')) { const r = sheet.querySelector(`[name=effort][value=${guessEffort(t.value, sheet.querySelector('#made') ? 'leftover' : 'food')}]`); if (r) r.checked = true; }
-  else if (t.dataset.set) { s[t.dataset.set] = t.checked; save(); if (t.dataset.set === 'contrast') applyLook(); if (t.dataset.set === 'sound') { openBox = 'b-sound'; const y = scrollY; draw('[data-set=sound]'); scrollTo(0, y); ding(); if (!s.sound) $('#sound').classList.add('flash'); } }
+  else if (t.dataset.set) { s[t.dataset.set] = t.checked; save(); draw(); if (t.dataset.set === 'sound') { ding(); if (!s.sound) $('#sound').classList.add('flash'); } }
   else if ((t.id === 'snapcam' || t.id === 'snappick') && t.files[0]) readPhoto(t.files[0]);
-  else if (t.id === 'days') { s.days = +t.value; save(); }
+  else if (t.id === 'days') { s.days = +t.value; save(); draw(); }
   else if (t.id === 'show') { show = t.value; draw('#show'); } else if (t.id === 'period') { period = t.value; draw('#period'); }
   else if (t.id === 'restore' && t.files[0]) { restore(t.files[0]); t.value = ''; }
 });
