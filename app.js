@@ -28,7 +28,7 @@ function toast(t) { const el = $('#toast'); el.textContent = t; clearTimeout(toa
 
 /* ---------- What is saved on this phone ---------- */
 const fresh = () => ({ v: 1, foods: [], picks: [], shop: [], ideas: [], names: {}, seen: {}, skip: { day: '', ids: [] },
-  settings: { days: 3, older: true, runOut: 'ask', nutrition: true, motion: 'phone', sound: false, text: 'normal', steps: 'one', look: 'diner', mode: 'phone', font: 'plain', contrast: false } });
+  settings: { days: 3, older: true, runOut: 'ask', wake: '', wakeOwn: '', nutrition: true, motion: 'phone', sound: false, text: 'normal', steps: 'one', look: 'diner', mode: 'phone', font: 'plain', contrast: false } });
 // Each look has the wheel's colors, in order around the wheel. The rest of its colors are in styles.css.
 const LOOKS = {
   diner: ['Diner', ['#c42b14', '#ffffff', '#ff9f1c', '#1f6f78', '#ffe3a3', '#6b2a4a']], ocean: ['Ocean', ['#0b5c86', '#bfe9f2', '#ffb347', '#14857d', '#fff6dc', '#d9604c']], garden: ['Garden', ['#2f6b3a', '#f3e08a', '#d9653b', '#8cc071', '#7b4a8a', '#fff6e0']],
@@ -36,6 +36,7 @@ const LOOKS = {
   // Rainbow stripes, alternating with the arrow colors of the progress flag.
   fantastic: ['Fantastic', ['#e40303', '#ffffff', '#ff8c00', '#ffafc8', '#ffed00', '#74d7ee', '#008026', '#613915', '#004dff', '#000000', '#750787', '#ffffff']]
 };
+const WAKE = { '': 'Choose one', 'Hey Google': 'Hey Google', Alexa: 'Alexa', Amazon: 'Amazon', Echo: 'Echo', Computer: 'Computer', Ziggy: 'Ziggy', 'Hey Siri': 'Hey Siri', other: 'Something else', none: 'I don’t have one' };
 const RUNOUT = { ask: 'Ask me', auto: 'Add it to my list', off: 'Do nothing' };
 const TEXTS = { normal: 'Normal', large: 'Large', xl: 'Larger', xxl: 'Largest' };
 const NUT = { cal: ['Calories', ''], protein: ['Protein', 'g'], carbs: ['Carbs', 'g'], sugar: ['Sugar', 'g'], fat: ['Fat', 'g'], fiber: ['Fiber', 'g'], sodium: ['Sodium', 'mg'] };
@@ -64,6 +65,7 @@ function tidy(x) {
   const f = fresh(), d = Object.assign(f, x, { settings: Object.assign(f.settings, x?.settings) });
   for (const k of ['foods', 'picks', 'shop', 'ideas']) d[k] = (Array.isArray(d[k]) ? d[k] : []).filter(r => r && typeof r === 'object' && r.id).map(r => ({ ...r, id: String(r.id).replace(/[^\w-]/g, '') }));
   if (!x?.settings?.runOut && x?.settings?.autoShop === false) d.settings.runOut = 'off'; if (!Object.hasOwn(RUNOUT, d.settings.runOut)) d.settings.runOut = 'ask'; delete d.settings.autoShop;
+  if (!Object.hasOwn(WAKE, d.settings.wake)) d.settings.wake = ''; d.settings.wakeOwn = String(d.settings.wakeOwn || '').replace(/[<>"&]/g, '').trim().slice(0, 30);
   d.foods = d.foods.filter(r => r.name).map(r => ({ ...r, name: String(r.name), qty: r.qty === null ? null : clamp(Math.round(+r.qty) || 0, 0, 99),
     kind: r.kind === 'leftover' ? 'leftover' : 'food', effort: ['ready', 'quick', 'cook'].includes(r.effort) ? r.effort : 'ready', when: ['any', 'meal', 'snack'].includes(r.when) ? r.when : 'any', steps: Array.isArray(r.steps) && !(r.sample && r.steps[0] === 'Put bread in the toaster.') ? r.steps.map(String) : [], made: /^\d{4}-\d\d-\d\d$/.test(r.made) ? r.made : iso() }));
   d.foods.forEach(f => { f.nut = cleanNut(f.nut); f.pkg = cleanPkg(f.pkg); f.stepsFrom = FROM(f); f.maker = webLink(f.maker); f.noDirs = f.noDirs === true; });
@@ -309,46 +311,121 @@ function aloud(b) {
   }; next();
 }
 
-/* ---------- Kitchen timer: one at a time, and it keeps going when the steps are closed ---------- */
-let clock = null, awake = null, rings = [];
+/* ---------- Kitchen timer: one at a time, and it keeps going when the steps are closed ----------
+   A web app can only ring while it's open. So the timer says to keep it open, holds the screen on, plays a sound too faint
+   to hear while another app is in front (so the phone doesn't put this one to sleep), and can send a notification. */
+let clock = null, awake = null, ringing = null, noWake = false;
+const alarm = $('#alarm'), LONG = 300;
 const mmss = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+const atTime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const canAsk = () => 'Notification' in window && Notification.permission === 'default';
+// A smart speaker or the phone's own helper can keep a timer that rings with this app closed. The app can say the words for you.
+const wakeWord = () => D.settings.wake === 'other' ? D.settings.wakeOwn : D.settings.wake === 'none' ? '' : D.settings.wake;
+const wakePick = () => `<div><label for="wake">What do you say to wake your smart speaker or phone?</label><select id="wake">${Object.entries(WAKE).map(([k, t]) => `<option value="${k}" ${k === D.settings.wake ? 'selected' : ''}>${t}</option>`).join('')}</select></div>${D.settings.wake === 'other' ? `<div><label for="wakeown">Type your wake word</label><input id="wakeown" maxlength="30" autocomplete="off" value="${esc(D.settings.wakeOwn)}"></div>` : ''}`;
+const command = (sec, name) => `${wakeWord()}, set a ${spell(sec).replace('-', ' ')} timer for ${name}`;
+const wakeSay = (sec, name) => wakeWord() ? `<p class="sayit">“${esc(command(sec, name))}”</p>${voice ? `<button class="btn" type="button" data-do="saycmd" data-sec="${sec}" data-name="${esc(name)}">${icon('aloud')}Say it for me</button><p class="small">Hold your phone near the speaker with the volume up, and wait for it to answer. If it doesn't, say it yourself. This app can't tell if it heard.</p>` : '<p class="small">Wait for it to answer, so you know the timer is set.</p>'}` : D.settings.wake === 'none' ? '<p class="small">Set a timer in your phone\'s clock app too.</p>' : '';
+const wakeBox = (sec, name) => `<div class="wakebox" data-sec="${sec}" data-name="${esc(name)}">${wakePick()}<div class="wakesay" aria-live="polite">${wakeSay(sec, name)}</div></div>`;
+function drawWake(focus) { const b = sheet.querySelector('.wakebox'); if (!b) return; b.outerHTML = wakeBox(+b.dataset.sec, b.dataset.name); if (focus) $(focus)?.focus({ preventScroll: true }); }
+function sayCommand(b) {
+  hush(); const u = new SpeechSynthesisUtterance(command(+b.dataset.sec, b.dataset.name)); u.lang = 'en-US'; u.rate = .95; u.volume = 1;
+  u.onerror = e => { if (!/interrupted|canceled/.test(e.error)) toast('Your phone couldn\'t say it. Say it yourself.'); }; voice.speak(u);
+}
+function tapTimer(b) {
+  if (clock && clock.btn === b) return stopTimer();
+  sheet.querySelector('.tcard')?.previousElementSibling?.removeAttribute('hidden'); sheet.querySelector('.tcard')?.remove();
+  const sec = +b.dataset.sec; if (!clock && sec < LONG && D.seen.timer) return startTimer(b);
+  const n = clock ? Math.max(0, Math.ceil((clock.end - Date.now()) / 1000)) : 0;
+  b.insertAdjacentHTML('afterend', `<div class="tcard" role="group" aria-label="Before you start">${clock ? `<p><b>Your ${esc(clock.name)} timer still has ${mmss(n)} left.</b> There's only one timer at a time.</p>` : ''}<p>${clock ? '' : '<b>Keep Food Roulette open until it rings.</b> '}You can set your phone down. The screen stays on.</p>
+    ${canAsk() ? '<label class="check"><input type="checkbox" id="tell" checked><span>Also alert me if I switch to another app<span class="hint">Your phone will ask you to allow notifications.</span></span></label>' : ''}
+    <button class="btn main" type="button" data-do="timergo">${clock ? 'Stop that one and start' : 'Start'} ${spell(sec)} timer</button>${clock ? '<button class="btn" type="button" data-do="timerno">Keep the first one</button>' : ''}
+    <p class="small"><b>Leaving the kitchen or closing the app?</b> Set a timer on your smart speaker or phone too. It rings even if this app is closed.</p>${wakeBox(sec, b.dataset.name)}</div>`);
+  b.hidden = true; sheet.querySelector('.tcard .btn').focus({ preventScroll: true }); sheet.querySelector('.tcard').scrollIntoView({ block: 'nearest' });
+}
+function closeCard(go) {
+  const c = sheet.querySelector('.tcard'), b = c?.previousElementSibling; if (!b) return; const want = c.querySelector('#tell')?.checked; b.hidden = false; c.remove();
+  if (!go) return; startTimer(b);
+  if (want) Notification.requestPermission().then(() => { if (clock) tellRunning(); }).catch(() => {});
+}
 function startTimer(b) {
   stopTimer();
   try { audio ||= new AudioContext(); audio.resume(); } catch { /* it will only show and buzz */ }
   clock = { name: b.dataset.name, sec: +b.dataset.sec, key: b.dataset.key, end: Date.now() + b.dataset.sec * 1000, btn: b, tick: setInterval(tickTimer, 250) };
-  if (!D.seen.timer) { D.seen.timer = true; save(); toast('Keep the app open so the timer can ring.'); }
-  showTimer(); say(`Timer started, ${spell(clock.sec).replace('-', ' ')}`);
+  if (!D.seen.timer) { D.seen.timer = true; save(); }
+  showTimer(); tellRunning(); say(`Timer started, ${spell(clock.sec).replace('-', ' ')}. Keep the app open.`);
 }
+function stayOn() { // some phones say no, such as on Battery Saver
+  if (awake && !awake.released) return;
+  if (!navigator.wakeLock) { noWake = true; return; }
+  navigator.wakeLock.request('screen').then(w => { noWake = false; if (clock || ringing) awake = w; else w.release(); paintNote(); }).catch(() => { noWake = !document.hidden; paintNote(); });
+}
+function letGo() { awake?.release().catch(() => {}); awake = null; }
+const keepText = () => noWake ? `Rings at ${atTime(clock.end)}. Your screen may turn off, so set your phone's own timer too.` : `Rings at ${atTime(clock.end)}. Keep this app open.`;
 function showTimer() {
-  store.set('clock', { name: clock.name, sec: clock.sec, key: clock.key, end: clock.end });
-  navigator.wakeLock?.request('screen').then(w => { if (clock) awake = w; else w.release(); }).catch(() => {});
-  $('#timer').innerHTML = '<span><b></b> <span id="tleft"></span></span><button class="btn" data-do="stoptimer">Stop timer</button>';
-  $('#timer b').textContent = clock.name; tickTimer();
+  store.set('clock', { name: clock.name, sec: clock.sec, key: clock.key, end: clock.end }); stayOn();
+  $('#timer').innerHTML = '<span><b></b> <span id="tleft"></span><small id="tkeep"></small></span><button class="btn" data-do="stoptimer">Stop timer</button>';
+  $('#timer b').textContent = clock.name; tickTimer(); paintNote();
 }
-// A web app can't ring while it's closed. So when it opens again, it picks up the timer where it is, or says when it ended.
+function paintNote() {
+  sheet.querySelector('.keepnote')?.remove(); if (!clock) return; const k = $('#tkeep'); if (k) k.textContent = keepText();
+  if (clock.btn?.isConnected) { clock.btn.insertAdjacentHTML('afterend', '<p class="keepnote small"></p>'); clock.btn.nextElementSibling.textContent = keepText(); }
+}
+// When the app was closed during a timer, it picks the timer up again, or says when it ended.
 function wakeTimer() {
-  const c = store.get('clock'); if (!c || !(c.sec > 0) || !(c.end > Date.now() - 36e5) || c.end > Date.now() + c.sec * 1000 + 1000) return store.set('clock', null);
+  const c = store.get('clock'); if (!c || !(c.sec > 0) || !(c.end > Date.now() - 432e5) || c.end > Date.now() + c.sec * 1000 + 1000) return store.set('clock', null);
   clock = { name: String(c.name), sec: +c.sec, key: String(c.key), end: +c.end, btn: null, tick: setInterval(tickTimer, 250) }; showTimer();
 }
 function tickTimer() {
-  const n = Math.max(0, Math.ceil((clock.end - Date.now()) / 1000)), ago = Math.floor((Date.now() - clock.end) / 60000);
-  $('#tleft').textContent = n ? mmss(n) + ' left' : ago > 0 ? `Time's up! It ended ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago.` : 'Time\'s up!';
-  clockLine(n); if (clock.btn?.isConnected) clock.btn.textContent = n ? `${mmss(n)} left. Tap to stop` : 'Time\'s up! Start again';
-  if (n) return;
-  clearInterval(clock.tick); const c = clock; clock = null; store.set('clock', null);
-  $('#timer button').textContent = 'OK'; say(`Time's up for ${c.name}`);
-  // Three rings, a pause just as long, and again, three times over. OK stops it.
-  for (let k = 0; k < 3; k++) { rings.push(setTimeout(() => navigator.vibrate?.([400, 500, 400, 500, 400]), k * 5400)); for (let i = 0; i < 3; i++) rings.push(setTimeout(() => ding(true), k * 5400 + i * 900)); }
-  rings.push(setTimeout(() => { awake?.release().catch(() => {}); awake = null; }, 14000));
+  if (!clock) return;
+  const n = Math.max(0, Math.ceil((clock.end - Date.now()) / 1000)); if (!n) return timeUp();
+  $('#tleft').textContent = mmss(n) + ' left'; clockLine(n); if (clock.btn?.isConnected) clock.btn.textContent = `${mmss(n)} left. Tap to stop`;
 }
+function timeUp() {
+  const c = clock; endClock(); stayOn();
+  ringing = { name: c.name, end: c.end, sets: 0, later: [] };
+  $('#alarmname').textContent = c.name; agoText(); if (!alarm.open) alarm.showModal(); $('#alarm .btn').focus();
+  say(`Time's up for ${c.name}`); if (document.hidden) { background(); tell(`Time's up: ${c.name}`, { body: 'Check your food. Tap to stop the timer.', renotify: true, requireInteraction: true, vibrate: [400, 500, 400, 500, 400] }); }
+  ringSet(); ringing.again = setInterval(() => { agoText(); if (ringing.sets < 10) ringSet(); }, 60000);
+}
+// Three rings, a pause just as long, and again, three times over. Then once a minute until someone taps OK, for up to ten minutes.
+function ringSet() {
+  const r = ringing; r.sets++; r.later = [];
+  for (let k = 0; k < 3; k++) { r.later.push(setTimeout(() => navigator.vibrate?.([400, 500, 400, 500, 400]), k * 5400)); for (let i = 0; i < 3; i++) r.later.push(setTimeout(() => { if (!document.hidden) ding(true); }, k * 5400 + i * 900)); }
+  if (r.sets >= 10) r.later.push(setTimeout(() => { quiet(); letGo(); }, 14000));
+}
+const agoText = () => { const m = Math.floor((Date.now() - ringing.end) / 60000), h = Math.floor(m / 60); $('#alarmago').textContent = m < 1 ? 'Check your food.' : `It ended ${h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : `${m} ${m === 1 ? 'minute' : 'minutes'}`} ago. Check your food, and check that the stove or oven is off.`; };
+function endClock() { clearInterval(clock.tick); const b = clock.btn; clock = null; if (b?.isConnected) b.textContent = `Start ${spell(+b.dataset.sec)} timer`; store.set('clock', null); $('#timer').innerHTML = ''; paintNote(); const c = $('#clockline'); if (c) c.hidden = true; }
 function stopTimer() {
-  if (rings.length) { rings.forEach(clearTimeout); rings = []; navigator.vibrate?.(0); awake?.release().catch(() => {}); awake = null; }
-  store.set('clock', null);
-  if (clock) { clearInterval(clock.tick); if (clock.btn?.isConnected) clock.btn.textContent = `Start ${spell(clock.sec)} timer`; clock = null; awake?.release().catch(() => {}); awake = null; }
-  $('#timer').innerHTML = ''; const c = $('#clockline'); if (c) c.hidden = true;
+  if (ringing) { clearInterval(ringing.again); ringing.later.forEach(clearTimeout); ringing = null; navigator.vibrate?.(0); if (alarm.open) alarm.close(); }
+  if (clock) endClock(); store.set('clock', null); quiet(); letGo(); untell();
 }
-const clockLine = n => { const c = $('#clockline'); if (c) { c.hidden = clock.btn?.isConnected; c.textContent = n ? `${clock.name} timer: ${mmss(n)} left` : `Time's up for ${clock.name}!`; } };
-function tieClock() { if (!clock) return; clock.btn = [...sheet.querySelectorAll('.timer')].find(b => b.dataset.key === clock.key) || null; tickTimer(); }
+alarm.addEventListener('close', () => { if (ringing) stopTimer(); });
+
+// While another app is in front: a faint sound keeps this one awake, and the ring is a sound file that repeats by itself.
+let bg = null; const tunes = {};
+function tune(kind) {
+  if (tunes[kind]) return tunes[kind];
+  const rate = 8000, n = rate * (kind === 'ring' ? 60 : 10), v = new DataView(new ArrayBuffer(44 + n * 2)), put = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  put(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const t = i / rate; let y = .0012 * Math.sin(2 * Math.PI * 40 * t);
+    if (kind === 'ring' && t < 14) for (const [hz, at] of [[880, 0], [1320, .12]]) { const u = (t % 5.4) % .9 - at; if (t % 5.4 < 2.7 && u >= 0 && u < .6) y += .45 * Math.sin(2 * Math.PI * hz * u) * Math.exp(-u * 9); }
+    v.setInt16(44 + i * 2, Math.round(y * 32767), true);
+  }
+  return tunes[kind] = URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
+}
+function background() {
+  if (!clock && !ringing) return;
+  bg ||= new Audio(); bg.loop = true; const src = tune(ringing ? 'ring' : 'hush'); if (bg.src !== src) bg.src = src; bg.play().catch(() => { /* the notification still shows */ });
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: ringing ? `Time's up: ${ringing.name}` : `${clock.name} timer`, artist: ringing ? 'Open Food Roulette to stop it' : `Rings at ${atTime(clock.end)}. Don't close the app.` });
+}
+function quiet() { if (!bg) return; bg.pause(); if ('mediaSession' in navigator) navigator.mediaSession.metadata = null; }
+document.addEventListener('visibilitychange', () => { if (!clock && !ringing) return; if (document.hidden) return background(); quiet(); stayOn(); if (clock) tickTimer(); else agoText(); });
+addEventListener('beforeunload', e => { if (clock && !updating) e.preventDefault(); }); // asks before a browser tab is closed
+function tell(t, o) { if (!('Notification' in window) || Notification.permission !== 'granted' || !reg) return; reg.showNotification(t, { icon: 'icon-192.png', tag: 'timer', ...o }).catch(() => {}); }
+const tellRunning = () => tell(`${clock.name} timer`, { body: `Rings at ${atTime(clock.end)}. Don't close Food Roulette, or it can't ring.`, silent: true });
+const untell = () => reg?.getNotifications?.({ tag: 'timer' }).then(l => l.forEach(x => x.close())).catch(() => {});
+const clockLine = n => { const c = $('#clockline'); if (c) { c.hidden = clock.btn?.isConnected; c.textContent = `${clock.name} timer: ${mmss(n)} left. Keep this app open.`; } };
+function tieClock() { if (!clock) return; clock.btn = [...sheet.querySelectorAll('.timer')].find(b => b.dataset.key === clock.key) || null; tickTimer(); paintNote(); }
 function toShop(f) { if (!left(f) && !D.shop.some(s => same(s.name) === same(f.name))) { D.shop.push({ id: newId(), foodId: f.id, name: f.name, sample: !!f.sample }); return true; } return false; }
 
 /* ---------- Examples ---------- */
@@ -468,6 +545,7 @@ const SET = {
   sound: { icon: 'note', name: 'Sound and motion', now: () => D.settings.sound ? 'Sound on' : 'Sound off', html: () => `${check('sound', 'Sound', 'Clicks and a ding when you spin. Kitchen timers always ring.')}<fieldset><legend>Wheel motion</legend>${radios('set-motion', MOTION, D.settings.motion)}</fieldset>` },
   left: { icon: 'box', name: 'Leftovers', now: () => D.settings.days + (D.settings.days === 1 ? ' day' : ' days'), html: () => `<div><label for="days">Keep leftovers on the wheel for</label><select id="days">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === D.settings.days ? 'selected' : ''}>${n} ${n === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="hint">USDA advice is 3 to 4 days in the fridge, so 4 is the most you can set.</span></div>${check('older', 'Older leftovers come up more often', 'So less gets wasted. Every food still gets one even slice.')}` },
   shop: { icon: 'shop', name: 'Shopping list', now: () => RUNOUT[D.settings.runOut], html: () => `<fieldset><legend>When a food runs out</legend>${radios('set-runOut', RUNOUT, D.settings.runOut)}<span class="hint">Leftovers are never added.</span></fieldset>` },
+  wake: { icon: 'aloud', name: 'Voice helper', now: () => wakeWord() || 'Not set', html: () => `<p>With a long timer, the app can say the words that set one on your smart speaker or phone. That one rings even if this app is closed.</p>${wakeBox(120, 'Food')}` },
   nut: { icon: 'news', name: 'Nutrition', now: () => D.settings.nutrition ? 'Showing' : 'Hidden', html: () => check('nutrition', 'Show nutrition facts', 'They\'re behind the three dots on a food. They never show on the wheel.') },
   samples: { icon: 'foods', name: 'Examples', now: () => hasSamples() ? 'Loaded' : 'Removed', html: () => `<p>Made-up foods, picks and a shopping item to try the app with. Edit an example to keep it as your own.</p><div class="row"><button class="btn" data-do="loadsamples">${hasSamples() ? 'Reset the examples' : 'Add examples'}</button>${hasSamples() ? '<button class="btn" data-do="clearsamples">Remove the examples</button>' : ''}</div>` },
   tour: { icon: 'play', name: 'Setup and walkthroughs', now: () => '', html: () => `<div class="lines">${line('gear', 'Setup wizard', 'wizard')}${Object.keys(TOURS).map(k => line('play', TOURS[k].name, 'tour', k)).join('')}</div>` },
@@ -818,7 +896,7 @@ tour.addEventListener('close', () => { hush(); const whole = T?.k === 'all'; if 
 
 /* ---------- Help ---------- */
 const HELP = {
-  spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, tap <b>Add</b> at the bottom, type it, then tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Add</b>, then <b>Leftovers from another day</b>.', 'The button under Spin narrows the wheel to meals, snacks or no cooking.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', 'A timer rings three times, pauses, and does that three times in all. Tap <b>OK</b> to stop it. The app has to be open to ring. If you\'ll close it, set your phone\'s own timer too. When you open the app again, it shows the time left or when the timer ended.', 'Steps show one at a time. Tap <b>All steps</b> to see the whole list, and the app remembers which you like.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel has one even slice for each food that can come up. Add a food and it gains a slice. Run out, pause one or tap Not today and it loses one.', 'Slices are only colors. The food is a surprise until it lands, so there\'s nothing to worry over first, and no color is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
+  spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, tap <b>Add</b> at the bottom, type it, then tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Add</b>, then <b>Leftovers from another day</b>.', 'The button under Spin narrows the wheel to meals, snacks or no cooking.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', '<b>Keep the app open while a timer runs.</b> You can set your phone down, and the screen stays on. The app can\'t ring after it\'s closed.', 'A timer rings three times, pauses, and does that three times. Then it rings again every minute until you tap <b>OK, I heard it</b>, for up to ten minutes.', 'Leaving the kitchen or closing the app? Choose the word that wakes your smart speaker or phone, such as Hey Google, Alexa or Amazon. Then <b>Say it for me</b> says the whole command out loud. Wait for the speaker to answer, because the app can\'t tell if it heard. Change the word in Settings, under <b>Voice helper</b>.', 'If you allow notifications, the app can alert you when another app is in front. If the app was closed, it says when the timer ended the next time you open it.', 'Steps show one at a time. Tap <b>All steps</b> to see the whole list, and the app remembers which you like.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel has one even slice for each food that can come up. Add a food and it gains a slice. Run out, pause one or tap Not today and it loses one.', 'Slices are only colors. The food is a surprise until it lands, so there\'s nothing to worry over first, and no color is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
   foods: ['Foods', ['Tap <b>Eat</b> to have a food without spinning. Its <b>three dots</b> have how to make it, Edit, nutrition and the rest.', 'Scanned foods show whether cooking directions came with the barcode, under <b>Nutrition and package</b>. If none did, snap the package, or tap the link to look on the maker\'s page or the web.', 'Tap <b>Add</b>, then <b>Scan a barcode</b>, to add a package. The name is looked up online. If it isn\'t found, type it once and the app remembers.', 'Scan a food you already have to add more of it.', 'Behind the three dots, tap <b>Snap the directions</b> to use the package\'s own steps. Check the numbers before you save, because a photo can be misread. If the app closes partway, open it again and it picks up where you left off.', '<b>Nutrition and package</b> is there too. Nutrition comes from the barcode when it\'s on file, or you can snap the label.', 'It also shows allergens, storage and ingredients for scanned foods, when someone has filled them in. Always read the package if an allergy matters.', 'When leftovers need to be cleaned out of the fridge, <b>Foods</b> turns a sickly green with an exclamation mark at the bottom of the screen. Those leftovers are green at the top of this list.', 'Leftovers past your limit come off the wheel. Throw them out, even if they look fine.', 'If a food isn\'t worth counting, choose <b>Don\'t count this one</b> and tap <b>Ran out</b>, behind the three dots, when it\'s gone.', 'Open <b>Edit</b>, then <b>More choices</b>, to pick different directions, write your own steps or pause a food.', 'The app doesn\'t keep foods with allergens off the wheel, and it doesn\'t check package dates. Read the label.']],
   shop: ['Shopping list', ['When a food runs out, the app asks if you want it on this list. Settings can add it by itself instead, or do nothing.', 'For a food that isn\'t counted, tap <b>That was the last of it</b> after you pick it, or <b>Ran out</b> behind its three dots.', 'When there\'s something to buy, <b>Shopping</b> turns yellow with a red dot at the bottom of the screen.', 'Type anything else you need to buy. With more than five things on the list, a search box shows up too.', '<b>Bought it</b> asks how many you got and puts the food back on the wheel.', '<b>Bought everything</b> does the whole list at once. Set how many you got of each, and leave 0 for anything you didn\'t get.', '<b>Send the list</b> shares it, or copies it for a message. The three dots remove one item.']],
   picks: ['My picks', ['Every time you confirm a food, it counts as one pick.', 'Longer bars are foods you pick more.', 'Leftovers with the same name are counted together.', '<b>See every pick</b> lets you remove one if you didn\'t eat it after all. That doesn\'t change how many you have left.']],
@@ -927,7 +1005,7 @@ const DO = {
   tour: b => startTour(b.dataset.id), tournext: () => { if (T.last) tour.close(); else { T.i++; showTour(); } }, tourback: () => { T.i--; showTour(); }, tourend: () => tour.close(),
   loadsamples: () => { close(); loadSamples(); landed = null; later('h1'); toast('Examples added.'); },
   clearsamples: () => ask('Remove the examples?', 'Your own foods and picks stay.', 'Remove the examples', () => { clearSamples(); D.seen.exnote = true; landed = null; seenNow = []; later('h1'); toast('Examples removed.'); }),
-  how: b => howSheet(byId(b.dataset.id)), timer: b => { if (clock && clock.btn === b) stopTimer(); else startTimer(b); }, stoptimer: stopTimer,
+  how: b => howSheet(byId(b.dataset.id)), timer: tapTimer, saycmd: sayCommand, timergo: () => closeCard(true), timerno: () => closeCard(false), stoptimer: stopTimer,
   fillsteps: b => { const q = k => sheet.querySelector(`[name=${k}]:checked`)?.value; $('#steps').value = wayOf({ name: $('#name').value, kind: b.dataset.id, guide: $('#guide').value, effort: q('effort'), where: q('where'), steps: [] }).steps.join('\n'); $('#steps').focus(); },
   aloud, install,
   sound: () => { const s = D.settings; s.sound = !s.sound; save(); const y = scrollY; if (!spinning) { draw('#sound'); scrollTo(0, y); } if (s.sound) ding(); else { if (!clock) try { audio?.suspend(); } catch { /* already quiet */ } $('#sound').classList.add('flash'); } toast(s.sound ? 'Sound is on.' : 'Sound is off.'); },
@@ -969,6 +1047,8 @@ document.addEventListener('change', e => {
   else if (t.id === 'name' && sheet.contains(t) && !t.form.dataset.effort && !sheet.querySelector('[data-do=remove]')) { const r = sheet.querySelector(`[name=effort][value=${guessEffort(t.value, sheet.querySelector('#made') ? 'leftover' : 'food')}]`); if (r) r.checked = true; }
   else if (t.dataset.set) { s[t.dataset.set] = t.checked; save(); draw(); if (t.dataset.set === 'sound') { ding(); if (!s.sound) $('#sound').classList.add('flash'); } }
   else if ((t.id === 'snapcam' || t.id === 'snappick') && t.files[0]) readPhoto(t.files[0]);
+  else if (t.id === 'wake') { s.wake = t.value; save(); drawWake(s.wake === 'other' ? '#wakeown' : '#wake'); if (tab === 'settings') draw(); }
+  else if (t.id === 'wakeown') { s.wakeOwn = t.value.replace(/[<>"&]/g, '').trim(); save(); drawWake(); if (tab === 'settings') draw(); }
   else if (t.id === 'days') { s.days = +t.value; save(); draw(); }
   else if (t.id === 'show') { show = t.value; draw('#show'); } else if (t.id === 'period') { period = t.value; draw('#period'); }
   else if (t.id === 'restore' && t.files[0]) { restore(t.files[0]); t.value = ''; }

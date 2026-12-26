@@ -3,13 +3,21 @@
 self.APP = {
   id: 'food-roulette',
   name: 'Food Roulette',
-  version: '2.4.0',
+  version: '2.5.0',
   url: 'https://jimperry-panda2770.github.io/food-roulette/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
   // The page that lists all the apps. The menu and About this app link to it.
   more: 'https://jimperry-panda2770.github.io/app-list/',
   notes: [
+    { version: '2.5.0', date: 'December 26, 2026', main: 'Kitchen timers are much harder to miss.', items: [
+      'Before a longer timer, the app reminds you to keep it open. While it runs, you see when it will ring.',
+      'When time is up, a full screen says so. It rings again every minute until you tap OK, for up to ten minutes.',
+      'Turn on alerts, and your phone can show a notification when another app is in front.',
+      'Leaving the kitchen? Pick the wake word for your smart speaker, such as Hey Google, Alexa or Amazon, and the app can say the timer command out loud for you.',
+      'Starting a second timer asks first, so the one you\u2019re counting on isn\u2019t replaced by accident.',
+      'If the app was closed during a timer, it tells you when it ended, up to 12 hours later.'
+    ] },
     { version: '2.4.0', date: 'December 26, 2026', main: 'Never run out: the app asks, and the whole list goes back at once.', items: [
       'When you use the last of something, the app asks if you want it on your shopping list. In Settings, you can have it added by itself, or not at all.',
       'For a food that isn’t counted, tap That was the last of it after you pick it.',

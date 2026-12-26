@@ -22,3 +22,6 @@ self.addEventListener('fetch', e => {
   }
   e.respondWith(caches.open(CACHE).then(c => c.match(r.mode === 'navigate' ? 'index.html' : r, { ignoreSearch: true })).then(hit => hit || fetch(r)));
 });
+// Tapping a timer notification opens the app.
+self.addEventListener('notificationclick', e => { e.notification.close(); const home = self.registration.scope;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const w = l.find(c => c.url.startsWith(home)); return w ? w.focus() : self.clients.openWindow(home); })); });
