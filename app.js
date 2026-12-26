@@ -137,9 +137,9 @@ function howHtml(f) {
   <h3 style="margin-top:1rem">${w.mins ? `${timeOf(f)}. ` : ''}Start with the first step</h3>${aloudBtn()}<ul class="steps">${w.steps.map((t, i) => { const n = secondsIn(t); return `<li><label><input type="checkbox" id="st${i}"><span>${esc(t)}</span></label>${n ? `<button class="btn timer" type="button" data-do="timer" data-sec="${n}" data-name="${esc(f.name)}">Start ${spell(n)} timer</button>` : ''}</li>`; }).join('')}</ul>
   ${cook ? `<p class="small soft">${left(f) ? 'Ovens and microwaves vary, so check before you eat.' : 'If the package gives different directions, follow the package.'}</p>` : ''}${w.own && FROM(f) === 'db' ? '<p class="small soft">From Open Food Facts, which volunteers fill in. Check these against the package before you cook.</p>' : ''}${w.own && f.stepsFrom === 'package' ? `<p class="small soft">From your photo of the package. If a number looks odd, check it.</p><div class="row"><button class="btn" type="button" data-do="seephoto" data-id="${f.id}">See the photo</button></div><div class="photo"></div>` : ''}`;
 }
-function howSheet(f) {
+function howSheet(f, good = '') {
   const pkg = FROM(f);
-  open('How to make ' + f.name, `<div id="how" data-id="${f.id}">${howHtml(f)}</div>${left(f) ? '' : nutHtml(f) + pkgHtml(f) + `<button class="btn" data-do="snap" data-kind="steps" data-id="${f.id}">${pkg === 'package' ? 'Snap the directions again' : 'Snap the package directions'}</button>`}<button class="btn" data-do="edit" data-id="${f.id}">Change these steps</button>${pkg ? `<button class="btn" data-do="appsteps" data-id="${f.id}">Use the app's directions</button>` : ''}`);
+  open('How to make ' + f.name, `${good ? `<p class="good">${good}</p>` : ''}<div id="how" data-id="${f.id}">${howHtml(f)}</div>${left(f) ? '' : nutHtml(f) + pkgHtml(f) + `<button class="btn" data-do="snap" data-kind="steps" data-id="${f.id}">${pkg === 'package' ? 'Snap the directions again' : 'Snap the package directions'}</button>`}<button class="btn" data-do="edit" data-id="${f.id}">Change these steps</button>${pkg ? `<button class="btn" data-do="appsteps" data-id="${f.id}">Use the app's directions</button>` : ''}`);
 }
 function pkgHtml(f) {
   const p = f.pkg; if (!p && !f.code) return '';
@@ -160,34 +160,77 @@ let SNAP = null, picUrl = '';
 const pic = async (box, blob, alt) => { URL.revokeObjectURL(picUrl); picUrl = URL.createObjectURL(blob); const i = new Image(); i.alt = alt; i.src = picUrl; box.replaceChildren(i); };
 const remember = f => { if (f.code) D.names[f.code] = { name: f.name, brand: f.brand || '', nut: f.nut || null, pkg: f.pkg || null, steps: FROM(f) ? f.steps : [], stepsFrom: FROM(f) }; };
 const TIPS = { steps: ['Snap the directions', 'Fill the picture with just the cooking directions.'], nut: ['Snap the nutrition label', 'Fill the picture with just the nutrition label.'] };
-function snapSheet(f, kind) {
-  SNAP = { f, kind, n: (SNAP?.n || 0) + 1 };
-  open(TIPS[kind][0], `<ul class="tips"><li>${TIPS[kind][1]}</li><li>Hold the package flat, in good light. Tilt it away from any glare.</li><li>Tap the screen to focus before you take it.</li></ul><p class="error" role="alert"></p>
-  <div class="snap"><input class="sr" type="file" id="snapcam" accept="image/*" capture="environment"><label class="btn main big" for="snapcam">Take a photo</label></div><div class="snap"><input class="sr" type="file" id="snappick" accept="image/*"><label class="btn" for="snappick">Choose a photo I have</label></div>
+// What's in progress is written down as it happens. If the phone closes the app partway, it picks up from here next time.
+const PENDING = KEY + '.snap'; let snapCount = 0;
+const note = (stage, more = {}) => { try { localStorage.setItem(PENDING, JSON.stringify({ id: SNAP.f.id, kind: SNAP.kind, stage, at: Date.now(), ...more })); } catch { /* not saving */ } };
+function endSnap() { if (!SNAP) return; SNAP = null; try { localStorage.removeItem(PENDING); } catch { /* not saving */ } PR.photos.drop('draft').catch(() => {}); }
+async function snapSheet(f, kind, problem = '') {
+  stopCamera(); SNAP = { f, kind, n: ++snapCount }; note('photo');
+  const file = (id, text, extra = '', cls = '') => `<div class="snap"><input class="sr" type="file" id="${id}" accept="image/*" ${extra}><label class="btn ${cls}" for="${id}">${text}</label></div>`;
+  open(TIPS[kind][0], `<p class="error" role="alert">${esc(problem)}</p><p>${TIPS[kind][1]} Hold it flat, in good light, away from glare.</p><div id="cam" class="whole"><video playsinline muted aria-label="Camera view"></video></div><p id="camsay" role="status">Starting the camera…</p>
+  <button class="btn main big" type="button" data-do="shutter" disabled>Take the photo</button><button class="btn" type="button" data-do="light" hidden>Light on</button><div id="phonecam" hidden>${file('snapcam', 'Use the phone\'s camera app', 'capture="environment"', 'main big')}</div>${file('snappick', 'Choose a photo I have')}
   <p class="small soft">The photo is read on your phone and isn't sent anywhere. The first one takes longer and needs internet, because the text reader has to download.</p>`, null, 'Not now');
+  const run = scanRun, tell = t => { const el = $('#camsay'); if (el && run === scanRun) el.textContent = t; };
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw { name: 'None' };
+    const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1920 } } });
+    if (run !== scanRun || !sheet.open) { cam.getTracks().forEach(t => t.stop()); return; }
+    stream = cam; const v = sheet.querySelector('video'); v.srcObject = cam; await v.play(); if (run !== scanRun) return;
+    if (cam.getVideoTracks()[0].getCapabilities?.().torch) sheet.querySelector('[data-do=light]').hidden = false;
+    const b = sheet.querySelector('[data-do=shutter]'); b.disabled = false; b.focus({ preventScroll: true }); tell('Hold still, then tap Take the photo.');
+  } catch (e) {
+    if (run !== scanRun) return;
+    $('#cam')?.remove(); sheet.querySelector('[data-do=shutter]')?.remove(); const p = $('#phonecam'); if (p) p.hidden = false;
+    tell(e.name === 'NotAllowedError' ? 'The camera is blocked for this app. Allow it in your browser\'s site settings, or use one of these.' : 'The camera didn\'t start here. Use one of these instead.');
+  }
+}
+async function shutter(b) {
+  const v = sheet.querySelector('video'), track = stream?.getVideoTracks()[0]; if (!v || !track) return;
+  const n = SNAP.n; b.disabled = true; $('#camsay').textContent = 'Taking the photo. Hold still.';
+  const frame = document.createElement('canvas'); frame.width = v.videoWidth; frame.height = v.videoHeight; frame.getContext('2d').drawImage(v, 0, 0);
+  let c = frame;
+  if (window.ImageCapture) try { // the sharper still picture, if this phone can take one quickly
+    const blob = await Promise.race([new ImageCapture(track).takePhoto(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 5000))]); c = await PR.openPhoto(blob);
+  } catch { /* the video picture is good enough */ }
+  if (SNAP?.n !== n || !sheet.open) return;
+  stopCamera(); readPhoto(null, c);
+}
+async function resumeSnap() {
+  let p = null; try { p = JSON.parse(localStorage.getItem(PENDING)); } catch { /* nothing to pick up */ }
+  const f = p && byId(p.id); if (!f || !TIPS[p.kind] || Date.now() - p.at > 36e5) { try { localStorage.removeItem(PENDING); } catch { /* not saving */ } return false; }
+  tab = 'foods'; draw(); SNAP = { f, kind: p.kind, n: ++snapCount };
+  let photo = null; if (p.stage !== 'photo') try { photo = await PR.photos.get('draft'); } catch { /* no photo */ }
+  if (photo) try { SNAP.canvas = await PR.openPhoto(photo, 1500); } catch { photo = null; }
+  if (photo && p.stage === 'check' && p.kind === 'steps' && p.text) { reviewSteps(f, { text: '', sure: 100 }, p.text); return true; }
+  open('Pick up where you left off', `<p>The app closed while you were ${photo ? 'reading a photo of' : 'taking a photo of'} <b>${esc(f.name)}</b>. ${photo ? 'Your photo is still here.' : 'Nothing was saved.'}</p>${photo ? '<button class="btn main big" type="button" data-do="reread">Read the photo</button>' : ''}<button class="btn ${photo ? '' : 'main'} big" type="button" data-do="resnap">${photo ? 'Take another photo' : 'Take the photo again'}</button>`, null, 'Not now');
+  return true;
 }
 async function readPhoto(file, canvas) {
-  const { f, kind } = SNAP, n = ++SNAP.n, on = () => SNAP?.n === n && sheet.open && $('#reading');
+  stopCamera(); const { f, kind } = SNAP, n = SNAP.n = ++snapCount, on = () => SNAP?.n === n && sheet.open && $('#reading');
   open('Reading the photo…', '<div id="reading"><progress max="1" aria-label="Reading the photo"></progress><p role="status">Opening the photo…</p></div>', null, 'Cancel');
   try {
     const c = canvas || await PR.openPhoto(file); if (!on()) return;
+    SNAP.canvas = c; try { await PR.photos.save('draft', c); } catch { /* no room: carry on without a copy */ } if (!on()) return; note('reading');
     const got = await PR.read(c, (what, p) => { if (!on()) return; const t = what === 'load' ? 'Getting the text reader ready. The first time can take a minute.' : 'Reading the words…', el = sheet.querySelector('#reading p'); if (el.textContent !== t) el.textContent = t; if (what === 'read') sheet.querySelector('#reading progress').value = p; });
     if (!on()) return;
-    SNAP.canvas = c; if (kind === 'steps') reviewSteps(f, got); else { const r = PR.nutrition(got.text); nutSheet(f, { ...r.values, from: 'photo' }, r); }
-  } catch (e) { if (SNAP?.n !== n || !sheet.open) return; snapSheet(f, kind); sheet.querySelector('.error').textContent = e.message; }
+    if (kind === 'steps') reviewSteps(f, got); else { const r = PR.nutrition(got.text); nutSheet(f, { ...r.values, from: 'photo' }, r); }
+  } catch (e) {
+    if (SNAP?.n !== n || !sheet.open) return;
+    open('The photo wasn\'t read', `<p class="error" role="alert">${esc(e.message || 'Something went wrong.')}</p>${SNAP.canvas ? '<p>Your photo is still here.</p><button class="btn main big" type="button" data-do="reread">Try reading it again</button>' : ''}<button class="btn big" type="button" data-do="resnap">Take another photo</button>${kind === 'steps' ? '<button class="btn big" type="button" data-do="typesteps">Type the directions</button>' : ''}`, null, 'Not now');
+  }
 }
 const showNumbers = () => { const el = $('#nums'), list = PR.numbers($('#pkg').value); el.innerHTML = list.length ? `<b>Check these against the package:</b> ${list.map(x => `<span class="tag soon">${esc(x)}</span>`).join('')}` : 'No times or temperatures found. Add them if the package has any.'; };
 const again = '<div class="row"><button class="btn" type="button" data-do="turnphoto">Turn it and read again</button><button class="btn" type="button" data-do="resnap">Take another photo</button></div>';
-async function reviewSteps(f, got) {
-  const list = PR.steps(got.text), poor = list.join(' ').length < 25 || got.sure < 60;
+async function reviewSteps(f, got, kept) {
+  const list = kept !== undefined ? kept.split('\n') : PR.steps(got.text), poor = kept === undefined && list.join(' ').length < 25 || got.sure < 60;
   open('Check the directions', `<form>${poor ? `<p class="banner">${list.length ? 'This was hard to read, so look it over closely.' : 'I couldn\'t read any directions.'} You can fix the words here, turn the photo or take another one.</p>` : '<p>Fix anything that isn\'t right. Each line is one step, so delete lines you don\'t need.</p>'}
   <div class="photo"></div>${again}<div><label for="pkg">Directions</label><textarea id="pkg" name="pkg" maxlength="2000" rows="9" required>${esc(list.join('\n'))}</textarea></div><p id="nums"></p><p class="error" role="alert"></p><button class="btn main big" type="submit">Save these directions</button></form>`, d => {
     const steps = d.get('pkg').split('\n').map(t => t.trim()).filter(Boolean).slice(0, 15), c = SNAP?.canvas; if (!steps.length) throw 'Type at least one step.';
     f.steps = steps; f.stepsFrom = 'package'; if (f.effort === 'ready' && /microwave|oven|stove|boil|bake|heat/i.test(steps.join(' '))) f.effort = guessEffort(f.name, 'food') === 'cook' ? 'cook' : 'quick';
     remember(f); save(); if (c) PR.photos.save(photoKey(f), c).catch(() => toast('The directions are saved, but there was no room for the photo.'));
-    SNAP = null; draw(); howSheet(f); toast('Directions saved.');
+    endSnap(); draw(); howSheet(f, 'Directions saved. This is how they\'ll look when you cook.'); say('Directions saved.');
   }, 'Cancel');
-  showNumbers(); const c = SNAP.canvas, b = await PR.small(c); if (SNAP?.canvas === c && sheet.querySelector('.photo')) pic(sheet.querySelector('.photo'), b, 'Your photo of the directions');
+  showNumbers(); note('check', { text: $('#pkg').value }); const c = SNAP.canvas; if (!c) return; const b = await PR.small(c); if (SNAP?.canvas === c && sheet.querySelector('.photo')) pic(sheet.querySelector('.photo'), b, 'Your photo of the directions');
 }
 async function nutSheet(f, v, r) {
   const n = v || f.nut || { per: 'serving' }, flag = k => r?.check.includes(k) && n[k] !== null && n[k] !== undefined ? ' <span class="tag soon">Check this</span>' : '';
@@ -196,7 +239,7 @@ async function nutSheet(f, v, r) {
   <div class="nutgrid">${Object.entries(NUT).map(([k, [t, u]]) => `<div><label for="n-${k}">${t}${u ? ` (${u})` : ''}${flag(k)}</label><input id="n-${k}" name="${k}" inputmode="decimal" autocomplete="off" maxlength="7" value="${n[k] ?? ''}"></div>`).join('')}</div><p class="error" role="alert"></p><button class="btn main big" type="submit">Save</button></form>`, d => {
     const o = { serving: d.get('serving').trim(), per: d.get('per'), from: r ? 'photo' : 'you' };
     for (const k in NUT) { const t = d.get(k).trim().replace(',', '.'); if (t && !/^\d+(\.\d+)?$/.test(t)) throw `${NUT[k][0]} needs to be a number.`; o[k] = t; }
-    f.nut = cleanNut(o); remember(f); save(); SNAP = null; draw(); howSheet(f); sheet.querySelector('details').open = true; toast(f.nut ? 'Nutrition saved.' : 'Nutrition cleared.');
+    f.nut = cleanNut(o); remember(f); save(); endSnap(); draw(); howSheet(f, f.nut ? 'Nutrition saved.' : 'Nutrition cleared.'); sheet.querySelector('details').open = true;
   }, 'Cancel');
   if (r && SNAP?.canvas) { const c = SNAP.canvas, b = await PR.small(c); if (SNAP?.canvas === c && sheet.querySelector('.photo')) pic(sheet.querySelector('.photo'), b, 'Your photo of the label'); }
 }
@@ -450,7 +493,7 @@ function open(t, html, onSubmit, closeText = 'Close') {
 }
 const close = () => { if (sheet.open) sheet.close(); };
 let lastTap = null;
-sheet.addEventListener('close', () => { if (sheet.open) return; /* already showing the next thing */ hush(); stopCamera(); sheet.innerHTML = ''; submit = null; const f = onClose; onClose = null; f?.();
+sheet.addEventListener('close', () => { if (sheet.open) return; /* already showing the next thing */ hush(); stopCamera(); endSnap(); sheet.innerHTML = ''; submit = null; const f = onClose; onClose = null; f?.();
   if (lastTap && !tour.open) (app.querySelector(lastTap) || app.querySelector('h1'))?.focus({ preventScroll: true }); });
 const ask = (t, text, yes, go, cls = 'main', no = 'Go back') => open(t, `<form><p>${text}</p><button class="btn ${cls} big" type="submit">${yes}</button></form>`, () => { close(); go(); }, no);
 
@@ -676,7 +719,7 @@ tour.addEventListener('close', () => { hush(); const whole = T?.k === 'all'; if 
 /* ---------- Help ---------- */
 const HELP = {
   spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, type it under the wheel and tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Leftovers from another day</b> and pick the date.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel always has 12 even, numbered slices. The food behind the number is a surprise until it lands, so there\'s nothing to worry over first.', 'Numbers are shuffled every spin. No number is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
-  foods: ['Foods', ['<b>Scan a barcode</b> to add a package. The name is looked up online. If it isn\'t found, type it once and the app remembers.', 'Scan a food you already have to add more of it.', 'Under <b>How to make it</b>, tap <b>Snap the package directions</b> to use the package\'s own steps. Check the numbers before you save, because a photo can be misread.', '<b>Nutrition</b> is there too. It comes from the barcode when it\'s on file, or you can snap the label.', '<b>Package details</b> shows allergens, storage and ingredients for scanned foods, when someone has filled them in. Always read the package if an allergy matters.', '<b>Add leftovers</b> needs a name, portions and the day it was made.', 'When leftovers need to be cleaned out of the fridge, <b>Foods</b> turns a sickly green with an exclamation mark at the bottom of the screen. Those leftovers are green at the top of this list.', 'Leftovers past your limit come off the wheel. Throw them out, even if they look fine.', 'If a food isn\'t worth counting, choose <b>Don\'t count this one</b> and tap <b>Ran out</b> when it\'s gone.', 'Open <b>Edit</b>, then <b>More choices</b>, to pick different directions, write your own steps or pause a food.', 'The app doesn\'t keep foods with allergens off the wheel, and it doesn\'t check package dates. Read the label.']],
+  foods: ['Foods', ['<b>Scan a barcode</b> to add a package. The name is looked up online. If it isn\'t found, type it once and the app remembers.', 'Scan a food you already have to add more of it.', 'Under <b>How to make it</b>, tap <b>Snap the package directions</b> to use the package\'s own steps. Check the numbers before you save, because a photo can be misread. If the app closes partway, open it again and it picks up where you left off.', '<b>Nutrition</b> is there too. It comes from the barcode when it\'s on file, or you can snap the label.', '<b>Package details</b> shows allergens, storage and ingredients for scanned foods, when someone has filled them in. Always read the package if an allergy matters.', '<b>Add leftovers</b> needs a name, portions and the day it was made.', 'When leftovers need to be cleaned out of the fridge, <b>Foods</b> turns a sickly green with an exclamation mark at the bottom of the screen. Those leftovers are green at the top of this list.', 'Leftovers past your limit come off the wheel. Throw them out, even if they look fine.', 'If a food isn\'t worth counting, choose <b>Don\'t count this one</b> and tap <b>Ran out</b> when it\'s gone.', 'Open <b>Edit</b>, then <b>More choices</b>, to pick different directions, write your own steps or pause a food.', 'The app doesn\'t keep foods with allergens off the wheel, and it doesn\'t check package dates. Read the label.']],
   shop: ['Shopping list', ['Foods land here when they run out. You can turn that off in Settings.', 'When there\'s something to buy, <b>Shopping</b> is highlighted with a dot at the bottom of the screen.', 'Type anything else you need to buy.', '<b>Bought it</b> asks how many you got and puts the food back on the wheel.', 'Send the list to someone, or copy it into a message.']],
   picks: ['My picks', ['Every time you confirm a food, it counts as one pick.', 'Longer bars are foods you pick more.', 'Leftovers with the same name are counted together.', 'Remove a pick if you didn\'t eat it after all. That doesn\'t change how many you have left.']],
   settings: ['Settings', ['Tap a heading to open it.', '<b>Colors and text</b> has six themes, light and dark, text sizes, lettering and high contrast.', '<b>Sound and motion</b> turns sound on, or stops the wheel from spinning.', '<b>Setup and walkthroughs</b> runs the setup wizard or any walkthrough again.', 'Open <b>Examples</b> to add or remove the made-up foods.', 'Save a backup file. Your foods are only on this phone, so clearing your browser data erases them.', '<b>Feedback</b> is for ideas and problems. Nothing is sent until you choose how.', '<b>Put it on your Home Screen</b> has steps for each kind of phone.', '<b>What\'s new and updates</b> lists every change.']]
@@ -753,7 +796,7 @@ const DO = {
   sound: () => { const s = D.settings; s.sound = !s.sound; save(); const y = scrollY; if (!spinning) { draw('#sound'); scrollTo(0, y); } if (s.sound) ding(); else { if (!clock) try { audio?.suspend(); } catch { /* already quiet */ } $('#sound').classList.add('flash'); } toast(s.sound ? 'Sound is on.' : 'Sound is off.'); },
   github: b => { const i = D.ideas.find(x => x.id === b.dataset.id), a = document.createElement('a'); a.href = `${APP.feedback}?title=${encodeURIComponent(`${i.kind}: ${i.text.replace(/\s+/g, ' ').slice(0, 60)}`)}&body=${encodeURIComponent(`${i.text}\n\nFood Roulette, version ${VERSION}`)}`; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
   seenew: () => waiting && updateSheet(), later: () => { close(); toast('OK. The message will stay at the top until you\'re ready.'); },
-  snap: b => snapSheet(byId(b.dataset.id), b.dataset.kind), editnut: b => nutSheet(byId(b.dataset.id)), resnap: () => snapSheet(SNAP.f, SNAP.kind), turnphoto: () => readPhoto(null, PR.turn(SNAP.canvas)),
+  snap: b => snapSheet(byId(b.dataset.id), b.dataset.kind), editnut: b => nutSheet(byId(b.dataset.id)), resnap: () => snapSheet(SNAP.f, SNAP.kind), turnphoto: () => readPhoto(null, PR.turn(SNAP.canvas)), shutter, reread: () => readPhoto(null, SNAP.canvas), typesteps: () => reviewSteps(SNAP.f, { text: '', sure: 100 }, ''),
   appsteps: b => { const f = byId(b.dataset.id); ask('Use the app\'s directions?', 'This removes the directions and photo you saved for this food.', 'Use the app\'s directions', () => { f.steps = []; f.stepsFrom = ''; remember(f); PR.photos.drop(photoKey(f)).catch(() => {}); later('h1'); toast('Switched to the app\'s directions.'); }); },
   seephoto: async b => { const box = b.closest('#how').querySelector('.photo'); if (box.firstChild) { box.replaceChildren(); b.textContent = 'See the photo'; return; } let p = null; try { p = await PR.photos.get(photoKey(byId(b.dataset.id))); } catch { /* storage is off */ } if (!p) return toast('The photo isn\'t on this phone anymore.'); pic(box, p, 'Your photo of the directions'); b.textContent = 'Hide the photo'; },
   wizard: () => wizard(0), wizback: () => wizard(wiz - 1), close, backup, checkupdate: () => checkUpdate(true), update: applyUpdate,
@@ -795,7 +838,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'show') { show = t.value; draw('#show'); } else if (t.id === 'period') { period = t.value; draw('#period'); }
   else if (t.id === 'restore' && t.files[0]) { restore(t.files[0]); t.value = ''; }
 });
-document.addEventListener('input', e => { if (e.target.id === 'pkg') showNumbers(); });
+document.addEventListener('input', e => { if (e.target.id === 'pkg') { showNumbers(); if (SNAP) note('check', { text: e.target.value }); } });
 // Another tab changed something, or the app was left open overnight.
 addEventListener('storage', e => { if (e.key === KEY && !sheet.open && !spinning) { D = read(); landed = null; draw(); } });
 let shownDay = iso();
@@ -838,12 +881,13 @@ async function checkUpdate(asked) {
 function applyUpdate(b) { updating = true; try { localStorage.setItem(LAST + '.told', waiting?.app.version || ''); } catch { /* not saving */ } b.disabled = true; b.textContent = 'Updating…'; if (reg?.waiting) reg.waiting.postMessage('update'); else location.reload(); }
 
 /* ---------- Start ---------- */
+const localStorageHas = k => { try { return !!localStorage.getItem(k); } catch { return false; } };
 let showNews = false;
 try { const v = localStorage.getItem(LAST); showNews = !!v && v !== VERSION && localStorage.getItem(LAST + '.told') !== VERSION; if (v && v !== VERSION && !showNews) toast(`Food Roulette is now version ${VERSION}.`); localStorage.setItem(LAST, VERSION); } catch { /* not saving */ }
 navigator.storage?.persist?.().catch(() => {});
 if (!D.seen.samples) { loadSamples(); save(); }
 startUpdates(); draw();
 if (!D.seen.wizard) wizard(0);
-else if (location.hash === '#scan') scanSheet(); else if (location.hash === '#leftovers') foodSheet(null, 'leftover'); else if (showNews) { newsSheet(true); onClose = () => maybeTour('spin'); } else maybeTour('spin');
+else if (location.hash === '#scan') scanSheet(); else if (location.hash === '#leftovers') foodSheet(null, 'leftover'); else if (localStorageHas(PENDING)) resumeSnap(); else if (showNews) { newsSheet(true); onClose = () => maybeTour('spin'); } else maybeTour('spin');
 if (location.hash) try { history.replaceState(null, '', location.pathname); } catch { /* fine */ }
 })();

@@ -19,9 +19,9 @@ function start() {
   })().catch(e => { loading = null; throw e; });
 }
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-async function openPhoto(file) {
+async function openPhoto(file, most = 2200) {
   let p; try { p = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { throw new Error('That picture couldn\'t be opened. Try taking a new photo.'); }
-  const k = Math.min(1, 2200 / Math.max(p.width, p.height)), c = canvasOf(Math.round(p.width * k), Math.round(p.height * k));
+  const k = Math.min(1, most / Math.max(p.width, p.height)), c = canvasOf(Math.round(p.width * k), Math.round(p.height * k));
   c.getContext('2d').drawImage(p, 0, 0, c.width, c.height); p.close?.(); return c;
 }
 function turn(c) { const o = canvasOf(c.height, c.width), x = o.getContext('2d'); x.translate(o.width / 2, o.height / 2); x.rotate(Math.PI / 2); x.drawImage(c, -c.width / 2, -c.height / 2); return o; }

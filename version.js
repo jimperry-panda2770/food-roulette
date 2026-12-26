@@ -2,9 +2,13 @@
 // People see the newest notes when an update is ready, and the whole list in Settings under What's new.
 self.APP = {
   id: 'food-roulette',
-  version: '1.3.0',
+  version: '1.3.1',
   feedback: 'https://github.com/jimperry-panda2770/food-roulette/issues/new',
   notes: [
+    { version: '1.3.1', date: 'December 25, 2026', items: [
+      'Fixed: directions could be lost after taking a photo, because some phones close the app while their camera is open. The camera now opens inside the app.',
+      'If the app does close partway through a photo, it picks up where you left off.'
+    ] },
     { version: '1.3.0', date: 'December 25, 2026', items: [
       'Snap a photo of a package\u2019s cooking directions, and the app turns it into steps with timers. Packages with microwave and oven directions let you choose.',
       'Scanning a barcode now brings in basic nutrition when it\u2019s on file. You can also snap the label or type it in.',

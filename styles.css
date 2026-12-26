@@ -185,3 +185,5 @@ nav.tabs .yuck span:first-child::after { content: '!'; top: -.95rem; right: -.8r
 #sheet > details { margin-bottom: 0; } #sheet > .btn { margin-top: .8rem; }
 .facts { margin: 0; } .facts div { padding: .6rem; } .facts div:nth-child(odd) { background: var(--band); } .facts dt { font-weight: 700; } .facts dd { margin: 0; overflow-wrap: anywhere; } .facts dd::first-letter { text-transform: uppercase; }
 a { color: var(--link); }
+.whole video { object-fit: contain; max-height: 50vh; }
+.good { background: #c9efd9; color: #0b4a34; font-weight: 700; padding: .7rem .8rem; border-radius: 8px; }
