@@ -1,6 +1,6 @@
 # Food Roulette
 
-Can't decide what to eat? Spin. Scan packages, add leftovers, and a numbered wheel picks one food you already have. Then it shows you how to make it.
+Can't decide what to eat? Spin. Scan packages, add leftovers, and a colorful wheel picks one food you already have. Then it shows you how to make it.
 
 **Open it:** https://jimperry-panda2770.github.io/food-roulette/
 

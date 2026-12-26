@@ -29,8 +29,8 @@ const fresh = () => ({ v: 1, foods: [], picks: [], shop: [], ideas: [], names: {
   settings: { days: 3, older: true, autoShop: true, nutrition: true, motion: 'phone', sound: false, text: 'normal', steps: 'one', look: 'diner', mode: 'phone', font: 'plain', contrast: false } });
 // Each look has the wheel's colors, in order around the wheel. The rest of its colors are in styles.css.
 const LOOKS = {
-  diner: ['Diner', ['#c42b14', '#ffffff']], ocean: ['Ocean', ['#0b5c86', '#bfe9f2']], garden: ['Garden', ['#2f6b3a', '#f3e08a']],
-  berry: ['Berry', ['#8a1d5c', '#ffd0e4']], stone: ['Stone', ['#4d5358', '#e3e1dc']],
+  diner: ['Diner', ['#c42b14', '#ffffff', '#ff9f1c']], ocean: ['Ocean', ['#0b5c86', '#bfe9f2', '#ffb347']], garden: ['Garden', ['#2f6b3a', '#f3e08a', '#d9653b']],
+  berry: ['Berry', ['#8a1d5c', '#ffd0e4', '#ef7d3c']], stone: ['Stone', ['#4d5358', '#e3e1dc', '#9aa3a8']],
   // Rainbow stripes, alternating with the arrow colors of the progress flag.
   fantastic: ['Fantastic', ['#e40303', '#ffffff', '#ff8c00', '#ffafc8', '#ffed00', '#74d7ee', '#008026', '#613915', '#004dff', '#000000', '#750787', '#ffffff']]
 };
@@ -351,7 +351,7 @@ function clearSamples() { for (const k of ['foods', 'picks', 'shop']) D[k] = D[k
 
 /* ---------- Screens ---------- */
 const TABS = [['spin', 'Spin'], ['foods', 'Foods'], ['add', 'Add', 'plus'], ['shop', 'Shopping'], ['more', 'More']];
-let tab = 'spin', landed = null, seenNow = [], spins = 0, spinning = false, angle = 0, number = 0, period = 'all', show = 'all', seek = '';
+let tab = 'spin', landed = null, seenNow = [], spins = 0, spinning = false, angle = 0, period = 'all', show = 'all', seek = '';
 const title = t => `<h1 tabindex="-1">${t}</h1>`;
 const topBtn = (act, name, ico, more = '') => `<button ${more} data-do="${act}" aria-label="${name}">${ico}</button>`;
 function draw(focus) {
@@ -366,16 +366,14 @@ function draw(focus) {
 }
 const go = t => { if (spinning) return; tab = t; seek = ''; landed = null; lastTap = 'h1'; close(); draw('h1'); scrollTo(0, 0); maybeTour(t); };
 
-// The wheel always has 12 even, numbered slices. The food behind a number is a surprise until it lands.
-const SLICES = 12;
+// One even slice for each food that can come up, with nothing written on it. The food is a surprise until it lands.
 const pt = (a, r) => { const x = (a - 90) * Math.PI / 180; return (r * Math.cos(x)).toFixed(2) + ' ' + (r * Math.sin(x)).toFixed(2); };
-const inkOn = hex => { const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b > .18 ? '#000000' : '#ffffff'; };
+const GRAYS = ['#000000', '#ffffff', '#8a8a8a'];
+// The last slice sits beside the first, so it takes another color when the two would match.
+const sliceColor = (c, i, n) => c[i === n - 1 && i && i % c.length === 0 ? (c.length > 3 ? 2 : 1) : i % c.length];
 function wheel() {
-  const colors = D.settings.contrast ? ['#000000', '#ffffff'] : LOOKS[D.settings.look][1], size = 360 / SLICES;
-  const parts = Array.from({ length: SLICES }, (_, i) => {
-    const c = colors[i % colors.length], n = i + 1, ink = inkOn(c);
-    return `<path d="M0 0L${pt(i * size - size / 2, 100)}A100 100 0 0 1 ${pt(i * size + size / 2, 100)}Z" fill="${c}" stroke="var(--rim)" stroke-width="1.5"/><g transform="rotate(${i * size}) translate(0 -76)"><text text-anchor="middle" dominant-baseline="central" font-size="24" font-weight="800" fill="${ink}">${n}</text>${n === 6 || n === 9 ? `<path d="M-6 12H6" stroke="${ink}" stroke-width="2.5"/>` : ''}</g>`;
-  }).join('');
+  const colors = D.settings.contrast ? GRAYS : LOOKS[D.settings.look][1], n = wheelFoods().length, size = 360 / n, edge = Math.max(.15, Math.min(1.5, size * .06)).toFixed(2);
+  const parts = n < 2 ? `<circle r="100" fill="${n ? colors[0] : 'var(--band)'}"/>` : Array.from({ length: n }, (_, i) => `<path d="M0 0L${pt(i * size - size / 2, 100)}A100 100 0 0 1 ${pt(i * size + size / 2, 100)}Z" fill="${sliceColor(colors, i, n)}" stroke="var(--rim)" stroke-width="${edge}"/>`).join('');
   return `<div class="wheelbox" ${!landed && !spinning && wheelFoods().length ? 'data-do="spin"' : ''}><svg viewBox="-112 -118 224 232" aria-hidden="true"><circle r="110" fill="var(--rim)"/><g id="disc" style="transform:rotate(${angle}deg)">${parts}</g>
   ${Array.from({ length: 24 }, (_, i) => `<circle cx="${pt(i * 15 + 7.5, 105).split(' ')[0]}" cy="${pt(i * 15 + 7.5, 105).split(' ')[1]}" r="2.6" class="stud"/>`).join('')}
   <circle r="17" fill="var(--rim)"/><g stroke="var(--stud)" stroke-width="2" stroke-linecap="round" fill="none"><path d="M-4 -8V8M-7 -8V-3a3 3 0 0 0 6 0V-8"/><path d="M5 8V-8c-3 2-3 7 0 9"/></g>
@@ -388,7 +386,7 @@ const filterText = () => [filter.when === 'any' ? '' : WHEN[filter.when], filter
 const metaOf = f => [left(f) ? 'Leftovers' : f.brand, wayOf(f).mins ? wayOf(f).mins + (wayOf(f).mins === 1 ? ' minute' : ' minutes') : EFFORT[f.effort], f.qty === null ? '' : amount(f)].filter(Boolean).map(esc).join(' · ');
 const ageText = f => { if (!left(f)) return ''; if (f.where === 'freezer') return 'Leftovers, frozen'; const n = daysLeft(f); return n < 0 ? `Too old, ${ageOf(f.made)} days` : n === 0 ? 'Leftovers, last day' : `Leftovers, ${n} ${n === 1 ? 'day' : 'days'} left`; };
 const MOTION = { phone: 'Same as my phone', full: 'Full spin', gentle: 'Gentle spin', off: 'Off: just show the food' };
-const swatch = k => { const c = LOOKS[k][1], n = c.length > 2 ? c : [...c, ...c, ...c, ...c]; return `<i class="swatch" style="background:conic-gradient(${n.map((x, i) => `${x} ${i * 360 / n.length}deg ${(i + 1) * 360 / n.length}deg`).join(',')})"></i>`; };
+const swatch = k => { const c = LOOKS[k][1], n = c.length > 3 ? c : [...c, ...c, ...c]; return `<i class="swatch" style="background:conic-gradient(${n.map((x, i) => `${x} ${i * 360 / n.length}deg ${(i + 1) * 360 / n.length}deg`).join(',')})"></i>`; };
 const themePick = p => `<fieldset><legend>Color theme</legend><div class="looks">${radios(p + 'look', Object.fromEntries(Object.keys(LOOKS).map(k => [k, swatch(k) + LOOKS[k][0]])), D.settings.look)}</div></fieldset><fieldset><legend>Light or dark</legend>${seg(p + 'mode', { phone: 'Like my phone', light: 'Light', dark: 'Dark' }, D.settings.mode)}</fieldset>`;
 const textPick = p => `<fieldset><legend>Text size</legend>${seg(p + 'text', { normal: 'Normal', large: 'Large', xl: 'Extra large' }, D.settings.text)}</fieldset><fieldset><legend>Lettering</legend>${seg(p + 'font', { plain: 'Standard', atkinson: 'Atkinson', lexend: 'Lexend' }, D.settings.font)}<span class="hint">Atkinson is made for low vision. Lexend is made for easier reading.</span></fieldset>`;
 const pickRow = (name, sub, main, dots, cls = '') => `<li ${cls ? `class="${cls}"` : ''}><div class="who">${name}<p>${sub}</p></div>${main}${dots}</li>`;
@@ -398,7 +396,7 @@ const SCREENS = {
     const list = wheelFoods(), off = skipped().filter(id => byId(id) && ready(byId(id))).length;
     if (landed) {
       const f = landed, usual = usualFood();
-      return `<div class="hero">${wheel()}<div><p class="num">Number ${number}</p><h1 tabindex="-1" class="result">${esc(f.name)}</h1><p>${metaOf(f)}</p><p>${pickedText(f.name)}</p></div>
+      return `<div class="hero">${wheel()}<div><p class="num">The wheel picked</p><h1 tabindex="-1" class="result">${esc(f.name)}</h1><p>${metaOf(f)}</p><p>${pickedText(f.name)}</p></div>
       <button class="btn main big" data-do="eat" data-id="${f.id}">Eat this</button><div class="pair"><button class="btn" data-do="spin">Spin again</button><button class="btn" data-do="nottoday" data-id="${f.id}">Not today</button></div>
       <div class="links"><button class="link" data-do="how" data-id="${f.id}">See how to make it</button>${spins > 3 && usual && usual !== f ? `<button class="link" data-do="usual">My usual: ${esc(usual.name)}</button>` : ''}</div></div>`;
     }
@@ -437,10 +435,10 @@ const SCREENS = {
 const check = (k, t, h) => `<label class="check"><input type="checkbox" data-set="${k}" ${D.settings[k] ? 'checked' : ''}><span>${t}${h ? `<span class="hint">${h}</span>` : ''}</span></label>`;
 // Each setting opens in its own panel. now() is the short answer shown beside its name.
 const SET = {
-  look: { icon: 'star', name: 'Colors', now: () => LOOKS[D.settings.look][0], html: () => themePick('set-') + check('contrast', 'High contrast', 'Black, white and strong outlines. The wheel turns black and white.') },
+  look: { icon: 'star', name: 'Colors', now: () => LOOKS[D.settings.look][0], html: () => themePick('set-') + check('contrast', 'High contrast', 'Black, white and strong outlines. The wheel turns black, white and gray.') },
   text: { icon: 'pen', name: 'Text', now: () => ({ normal: 'Normal', large: 'Large', xl: 'Extra large' })[D.settings.text], html: () => textPick('set-') },
   sound: { icon: 'note', name: 'Sound and motion', now: () => D.settings.sound ? 'Sound on' : 'Sound off', html: () => `${check('sound', 'Sound', 'Clicks and a ding when you spin. Kitchen timers always ring.')}<fieldset><legend>Wheel motion</legend>${radios('set-motion', MOTION, D.settings.motion)}</fieldset>` },
-  left: { icon: 'box', name: 'Leftovers', now: () => D.settings.days + (D.settings.days === 1 ? ' day' : ' days'), html: () => `<div><label for="days">Keep leftovers on the wheel for</label><select id="days">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === D.settings.days ? 'selected' : ''}>${n} ${n === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="hint">USDA advice is 3 to 4 days in the fridge, so 4 is the most you can set.</span></div>${check('older', 'Older leftovers come up more often', 'So less gets wasted. The slices on the wheel stay even.')}` },
+  left: { icon: 'box', name: 'Leftovers', now: () => D.settings.days + (D.settings.days === 1 ? ' day' : ' days'), html: () => `<div><label for="days">Keep leftovers on the wheel for</label><select id="days">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === D.settings.days ? 'selected' : ''}>${n} ${n === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="hint">USDA advice is 3 to 4 days in the fridge, so 4 is the most you can set.</span></div>${check('older', 'Older leftovers come up more often', 'So less gets wasted. Every food still gets one even slice.')}` },
   shop: { icon: 'shop', name: 'Shopping list', now: () => D.settings.autoShop ? 'Automatic' : 'By hand', html: () => check('autoShop', 'Add a food to the list when it runs out', 'Leftovers are never added.') },
   nut: { icon: 'news', name: 'Nutrition', now: () => D.settings.nutrition ? 'Showing' : 'Hidden', html: () => check('nutrition', 'Show nutrition facts', 'They\'re behind the three dots on a food. They never show on the wheel.') },
   samples: { icon: 'foods', name: 'Examples', now: () => hasSamples() ? 'Loaded' : 'Removed', html: () => `<p>Made-up foods, picks and a shopping item to try the app with. Edit an example to keep it as your own.</p><div class="row"><button class="btn" data-do="loadsamples">${hasSamples() ? 'Reset the examples' : 'Add examples'}</button>${hasSamples() ? '<button class="btn" data-do="clearsamples">Remove the examples</button>' : ''}</div>` },
@@ -487,13 +485,13 @@ function spin() {
   const c = choose();
   if (!c) { landed = null; draw('h1'); return; }
   landed = null; tab = 'spin'; spins++; $('#toast').textContent = ''; seenNow.push(c.f.id);
-  const was = number; do number = 1 + Math.floor(Math.random() * SLICES); while (number === was);
-  const target = 360 - (number - 1) * 360 / SLICES + (Math.random() - .5) * 16, how = motionNow();
+  const on = wheelFoods(), size = 360 / on.length; // land inside this food's own slice, clear of its edges
+  const target = 360 - on.indexOf(c.f) * size + (Math.random() - .5) * Math.min(size * .6, 40), how = motionNow();
   const reveal = () => {
     if (!spinning) return;
     clearTimeout(spin.t);
     spinning = false; angle = target; landed = c.f; draw('h1'); scrollTo(0, 0);
-    say(`Number ${number} is ${c.f.name}. ${pickedText(c.f.name)}`); if (c.around) toast('You\'ve seen them all, so it\'s starting over.');
+    say(`The wheel picked ${c.f.name}. ${pickedText(c.f.name)}`); if (c.around) toast('You\'ve seen them all, so it\'s starting over.');
   };
   spinning = true;
   if (how === 'off') { reveal(); return ding(); }
@@ -506,10 +504,10 @@ function spin() {
   $('#disc').animate([{ transform: `rotate(${angle}deg)` }, { transform: `rotate(${end}deg)` }], { duration: time, easing: how === 'gentle' ? 'cubic-bezier(.35,.1,.25,1)' : 'cubic-bezier(.12,.62,.12,1)', fill: 'forwards' });
   if (how === 'full') { $('#pointer').animate([0, 1, 0].map(k => ({ transform: `rotate(${k * -14}deg)` })), { duration: 170, iterations: 19 }); ticks(); }
   clearTimeout(spin.t);
-  spin.t = setTimeout(() => { // stop on the number for a moment, then show the food
+  spin.t = setTimeout(() => { // stop on the slice for a moment, then show the food
     if (!spinning) return;
     const hero = app.querySelector('.hero'); hero.classList.remove('going'); hero.classList.add('stopped');
-    hero.querySelector('h1').textContent = `Number ${number}!`; hero.querySelector('.btn.main').textContent = 'And it\'s…'; ding();
+    hero.querySelector('h1').textContent = 'It stopped!'; hero.querySelector('.btn.main').textContent = 'And it\'s…'; ding();
     spin.t = setTimeout(reveal, 1100);
   }, time + 50);
 }
@@ -724,16 +722,16 @@ function wizard(n = 0) {
 /* ---------- Walkthroughs ---------- */
 const TOURS = {
   all: { name: 'The whole app', steps: [
-    ['h1', 'Can\'t decide what to eat?', 'Let the wheel decide. It only shows numbers, so there\'s nothing to weigh up first.', 'spin'],
-    ['.hero .btn.main', 'Tap Spin', 'The wheel lands on a number, then shows you one food you already have. Spin again as often as you like.', 'spin'],
+    ['h1', 'Can\'t decide what to eat?', 'Let the wheel decide. Every food you have gets one plain slice, so there\'s nothing to weigh up first.', 'spin'],
+    ['.hero .btn.main', 'Tap Spin', 'The wheel stops on a slice, then shows you one food you already have. Spin again as often as you like.', 'spin'],
     ['nav [data-id=add]', 'Add food from anywhere', 'Type what you have, like last night\'s dinner, or scan a barcode. It goes on the wheel right away.', 'spin'],
     ['.ledger > :first-child, .empty', 'See what you have', 'Tap Eat to have something without spinning. The three dots hold the rest, like how to make it.', 'foods'],
     ['#shopform', 'Never run out', 'When you eat the last one, it goes on your shopping list by itself.', 'shop'],
     ['nav [data-id=more]', 'The rest is under More', 'My picks shows what you like most. Settings has themes, text size and sounds.', 'spin'],
     ['header .tools', 'Help is always here', 'The question mark has Help. The speech bubble is for feedback, and the music note turns sound on.', 'spin']] },
   spin: { name: 'Spinning', steps: [
-    ['h1', 'Let the wheel decide', 'There are only numbers, so there\'s nothing to weigh up. Tap one button and you have an answer.'],
-    ['.hero .btn.main', 'One big button', 'Tap Spin to land on a number, and it shows you one food. Not today keeps a food off the wheel until tomorrow.'],
+    ['h1', 'Let the wheel decide', 'The slices are only colors, so there\'s nothing to weigh up. Tap one button and you have an answer.'],
+    ['.hero .btn.main', 'One big button', 'Tap Spin and it shows you one food. Not today keeps a food off the wheel until tomorrow.'],
     ['.chip', 'Only if you want to', 'Choose just meals, snacks or no cooking. Leave it alone and every food has a chance.']] },
   foods: { name: 'Your foods', steps: [
     ['h1', 'Everything you could eat', 'If it\'s on this screen and not out, it can come up on the wheel.'],
@@ -766,7 +764,7 @@ tour.addEventListener('close', () => { hush(); const whole = T?.k === 'all'; if 
 
 /* ---------- Help ---------- */
 const HELP = {
-  spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, tap <b>Add</b> at the bottom, type it, then tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Add</b>, then <b>Leftovers from another day</b>.', 'The button under Spin narrows the wheel to meals, snacks or no cooking.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', 'Steps show one at a time. Tap <b>All steps</b> to see the whole list, and the app remembers which you like.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel always has 12 even, numbered slices. The food behind the number is a surprise until it lands, so there\'s nothing to worry over first.', 'Numbers are shuffled every spin. No number is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
+  spin: ['Spin', ['Tap <b>Spin</b> and the wheel lands on one food you have.', 'To add something fast, tap <b>Add</b> at the bottom, type it, then tap <b>Add as leftovers</b> or <b>Add as a food</b>. Leftovers go in as 1 portion made today.', 'For older leftovers, tap <b>Add</b>, then <b>Leftovers from another day</b>.', 'The button under Spin narrows the wheel to meals, snacks or no cooking.', '<b>Eat this</b> asks you to confirm and shows how many times you\'ve picked it. Then it takes one off your count and shows you how to make it, step by step.', '<b>See how to make it</b> shows the steps, heat and minutes before you decide. Pick microwave, stove or oven where there\'s a choice.', 'Steps show one at a time. Tap <b>All steps</b> to see the whole list, and the app remembers which you like.', 'Tap a <b>timer</b> button in the steps to count down. It keeps going if you close the steps, but keep the app open so it can ring.', 'Directions are general. If a package says something different, follow the package.', 'If the wheel doesn\'t turn, your phone may be set to less motion. Choose Full spin or Gentle spin in Settings, under Sound and motion.', '<b>Spin again</b> has no limit. You won\'t see the same food twice until you\'ve seen them all.', '<b>Not today</b> takes a food off the wheel until tomorrow.', 'After a few spins, the app may offer your usual, which is the food you pick most.', 'The wheel has one even slice for each food that can come up. Add a food and it gains a slice. Run out, pause one or tap Not today and it loses one.', 'Slices are only colors. The food is a surprise until it lands, so there\'s nothing to worry over first, and no color is better than another.', 'Older leftovers come up more often so they\'re eaten in time. You can turn that off in Settings.', 'The <b>music note</b> at the top turns sound on or off.', '<b>Read aloud</b> reads the steps to you.']],
   foods: ['Foods', ['Tap <b>Eat</b> to have a food without spinning. Its <b>three dots</b> have how to make it, Edit, nutrition and the rest.', 'Scanned foods show whether cooking directions came with the barcode, under <b>Nutrition and package</b>. If none did, snap the package, or tap the link to look on the maker\'s page or the web.', 'Tap <b>Add</b>, then <b>Scan a barcode</b>, to add a package. The name is looked up online. If it isn\'t found, type it once and the app remembers.', 'Scan a food you already have to add more of it.', 'Behind the three dots, tap <b>Snap the directions</b> to use the package\'s own steps. Check the numbers before you save, because a photo can be misread. If the app closes partway, open it again and it picks up where you left off.', '<b>Nutrition and package</b> is there too. Nutrition comes from the barcode when it\'s on file, or you can snap the label.', 'It also shows allergens, storage and ingredients for scanned foods, when someone has filled them in. Always read the package if an allergy matters.', 'When leftovers need to be cleaned out of the fridge, <b>Foods</b> turns a sickly green with an exclamation mark at the bottom of the screen. Those leftovers are green at the top of this list.', 'Leftovers past your limit come off the wheel. Throw them out, even if they look fine.', 'If a food isn\'t worth counting, choose <b>Don\'t count this one</b> and tap <b>Ran out</b>, behind the three dots, when it\'s gone.', 'Open <b>Edit</b>, then <b>More choices</b>, to pick different directions, write your own steps or pause a food.', 'The app doesn\'t keep foods with allergens off the wheel, and it doesn\'t check package dates. Read the label.']],
   shop: ['Shopping list', ['Foods land here when they run out. You can turn that off in Settings.', 'When there\'s something to buy, <b>Shopping</b> turns yellow with a red dot at the bottom of the screen.', 'Type anything else you need to buy.', '<b>Bought it</b> asks how many you got and puts the food back on the wheel.', '<b>Send the list</b> shares it, or copies it for a message. The three dots remove one item.']],
   picks: ['My picks', ['Every time you confirm a food, it counts as one pick.', 'Longer bars are foods you pick more.', 'Leftovers with the same name are counted together.', '<b>See every pick</b> lets you remove one if you didn\'t eat it after all. That doesn\'t change how many you have left.']],

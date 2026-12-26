@@ -2,9 +2,14 @@
 // People see the newest notes when an update is ready, and the whole list in Settings under What's new.
 self.APP = {
   id: 'food-roulette',
-  version: '2.1.0',
+  version: '2.2.0',
   feedback: 'https://github.com/jimperry-panda2770/food-roulette/issues/new',
   notes: [
+    { version: '2.2.0', date: 'December 26, 2026', items: [
+      'The wheel now matches your list: one even slice for each food that can come up.',
+      'Slices are plain colors with no numbers, so a long list still looks clean.',
+      'Each color theme has a third wheel color, so two slices side by side never match.'
+    ] },
     { version: '2.1.0', date: 'December 26, 2026', items: [
       'The app now tells you when a scanned food has no cooking directions on file, right after the scan and under Nutrition and package.',
       'When there are none, one tap snaps the package, and another opens the maker\u2019s page or a web search for the directions.',
