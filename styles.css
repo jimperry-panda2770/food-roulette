@@ -52,6 +52,7 @@
 * { box-sizing: border-box; min-width: 0; }
 html { font: 400 1.0625rem/1.45 var(--font); color: var(--ink); background: var(--page); -webkit-text-size-adjust: 100%; }
 html[data-text=large] { font-size: 1.25rem; } html[data-text=xl] { font-size: 1.45rem; }
+ html[data-text=xxl] { font-size: 1.7rem; }
 body { margin: 0; min-height: 100vh; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 1.6rem; font-weight: 800; line-height: 1.15; } h2 { font-size: 1.2rem; font-weight: 700; line-height: 1.25; } h3 { font-size: 1.05rem; font-weight: 700; }
@@ -138,7 +139,7 @@ progress { display: block; width: 100%; height: .9rem; accent-color: var(--go); 
 .num { font-weight: 700; font-size: 1.1rem; margin-bottom: .1rem; }
 .swatch { display: block; width: 3.2rem; height: 3.2rem; margin: 0 auto .35rem; border-radius: 50%; border: 3px solid var(--rim); }
 .looks .choices { grid-template-columns: repeat(3, minmax(0, 1fr)); } .looks .choices label { padding: .6rem .2rem; text-align: center; } .looks .choices input { top: .4rem; left: .4rem; }
-html[data-text=xl] .looks .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:is(html[data-text=xl], html[data-text=xxl]) .looks .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media print { header.top, nav.tabs, #toast { display: none; } }
 @media (prefers-reduced-motion: reduce) { #sound.flash { animation-timing-function: step-end; } }
 details .in h2 { font-size: 1.05rem; }
@@ -148,7 +149,7 @@ details .in h2 { font-size: 1.05rem; }
 #pointer { transform-origin: 0 -112px; }
 .hero .btn[disabled] { opacity: 1; background: transparent; color: var(--ink); border-color: transparent; }
 .stopped h1 { font-size: 2.6rem; }
-.menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; } html[data-text=xl] .menu { grid-template-columns: minmax(0, 1fr); }
+.menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; } :is(html[data-text=xl], html[data-text=xxl]) .menu { grid-template-columns: minmax(0, 1fr); }
 #sheet > .btn.big { margin-right: 0; }
 .ledger > li.yuck { background: light-dark(#e3e88f, #434a0c); } .ledger > li.yuck .soft { color: var(--ink); }
 .photo img { display: block; width: 100%; max-height: 60vh; object-fit: contain; border: 2px solid var(--edge); border-radius: 8px; background: #000; }
@@ -174,7 +175,7 @@ nav.tabs [aria-current] { color: var(--ink); font-weight: 800; } nav.tabs [aria-
 nav.tabs .add .pill { height: 36px; margin-top: -4px; border-radius: 18px; background: var(--go); color: var(--on-go); }
 nav.tabs .has .pill { background: #ffe08a; color: #2b1030; } nav.tabs .yuck .pill { background: #b9c42f; color: #1f2400; }
 .pill i { position: absolute; right: 3px; top: -5px; width: 15px; height: 15px; border-radius: 50%; background: #c42b14; border: 2px solid var(--paper); } .yuck .pill i { width: 19px; height: 19px; background: #3f4a00; color: #fff; font: 800 12px/15px var(--font); text-align: center; }
-nav.tabs :focus-visible { outline-offset: -3px; } html[data-text=xl] nav.tabs button { font-size: 14px; }
+nav.tabs :focus-visible { outline-offset: -3px; } :is(html[data-text=xl], html[data-text=xxl]) nav.tabs button { font-size: 14px; }
 
 /* Spin and its answer fill the space between the bars, whatever the phone's size */
 html[data-tab=spin] body { height: 100dvh; } main.spin { flex: 1 0 auto; max-width: none; margin: 0; width: 100%; padding: 0 0 var(--nav); display: flex; }
@@ -199,7 +200,7 @@ main > .rows { margin-inline: -1rem; } .ledger.rows > li { display: flex; align-
 /* Choices side by side */
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: .3rem; border: 2px solid var(--edge); border-radius: 10px; overflow: hidden; } .seg label { position: relative; display: grid; place-items: center; min-height: 48px; padding: .2rem .3rem; text-align: center; font-size: .95rem; line-height: 1.15; font-weight: 400; background: var(--paper); } .seg label + label { border-left: 1px solid var(--edge); }
 .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; } .seg label:has(:checked) { background: var(--go); color: var(--on-go); font-weight: 700; } .seg label:has(:focus-visible) { box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 6px var(--focus); } .seg small { display: block; font-size: .9rem; } .seg b { font-weight: inherit; }
-html[data-text=xl] .seg { grid-auto-flow: row; } html[data-text=xl] .seg label + label { border: 0; border-top: 1px solid var(--edge); }
+:is(html[data-text=xl], html[data-text=xxl]) .seg { grid-auto-flow: row; } :is(html[data-text=xl], html[data-text=xxl]) .seg label + label { border: 0; border-top: 1px solid var(--edge); }
 @media (forced-colors: active) { .seg label:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; } }
 
 /* Sheets: Save, Cancel and Close stay in view */
@@ -225,3 +226,15 @@ dialog { max-height: 94dvh; } #sheet { padding: 1.1rem 1.25rem 0; scroll-padding
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 .stack a.btn { display: flex; width: 100%; }
 #seek { width: 100%; margin-bottom: .5rem; }
+
+/* ---------- Shared with Fun Roulette: read aloud, stars, sharing and the update message ---------- */
+.shead, .hd { display: flex; align-items: center; gap: .3rem; } .shead h2 { flex: 1; overflow-wrap: anywhere; } .speak { width: 44px; height: 44px; display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--link); } .speak.on { background: var(--go); color: var(--on-go); }
+.now-reading { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+.stars { display: flex; flex-wrap: wrap; align-items: center; } .stars legend { font-weight: 700; } .stars label { position: relative; cursor: pointer; border-radius: 10px; padding: .3rem; } .stars input { position: absolute; opacity: 0; } .stars .ico { width: 2.4rem; height: 2.4rem; display: block; color: var(--go); } .stars label:has(~ label :checked) .ico, .stars label:has(:checked) .ico { fill: currentColor; } .stars label:has(:focus-visible) { outline: 3px solid var(--focus); } .stars output { flex-basis: 100%; }
+.qr { display: block; margin-inline: auto; border-radius: 12px; max-width: 100%; }
+#update:not(:empty) { justify-content: flex-start; } #update .row { margin: 0; gap: .4rem; } #update .btn { min-height: 44px; padding: .3rem .8rem; }
+.hrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; } .hrow .speak { color: var(--ink); } .hrow .speak.on { color: var(--on-go); }.hero { position: relative; }
+.hero > .speak { position: absolute; top: .3rem; right: .4rem; width: 44px; color: var(--ink); } .hero > .speak.on { color: var(--on-go); }
+:is(html[data-text=xl], html[data-text=xxl]) .bar2 { flex-wrap: wrap; gap: 0 1rem; } .hd { flex: none; }
+:is(html[data-text=xl], html[data-text=xxl]) header.top b { font-size: 1.15rem; white-space: nowrap; } html[data-text=xxl] header.top b { font-size: 1rem; }
+[hidden] { display: none !important; }

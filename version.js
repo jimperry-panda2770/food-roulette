@@ -1,10 +1,25 @@
-// The ONE file to change for every update: bump "version" and add a note at the TOP of the list.
-// People see the newest notes when an update is ready, and the whole list in Settings under What's new.
+// The ONE file to change for every update: raise "version" and add a note at the TOP of the list.
+// "main" is the one line people see when an update is ready. "items" is the full list, shown under What's new.
 self.APP = {
   id: 'food-roulette',
-  version: '2.2.0',
-  feedback: 'https://github.com/jimperry-panda2770/food-roulette/issues/new',
+  name: 'Food Roulette',
+  version: '2.3.0',
+  url: 'https://jimperry-panda2770.github.io/food-roulette/',
+  // The address that receives feedback. It can only add feedback, never show it.
+  inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
+  // The page that lists all the apps. Credits links to it.
+  more: 'https://jimperry-panda2770.github.io/app-list/',
   notes: [
+    { version: '2.3.0', date: 'December 26, 2026', main: 'Star ratings, searchable Help, and any screen can read itself aloud.', items: [
+      'Rate the app from 1 to 5 stars and send a comment, right from the speech bubble. No account, name or email needed.',
+      'Wrote feedback before but never sent it? It\u2019s waiting for you there.',
+      'Help has a search box, and shows the version at the top.',
+      'The speaker button reads any screen aloud, not just the cooking steps.',
+      'Share the app with a link or a code to scan.',
+      'A fourth, larger text size.',
+      'The update message is shorter. It shows which version you have, which one is ready and the main change.',
+      'Credits links to all of our apps, and Help says what the app sends and what stays on your phone.'
+    ] },
     { version: '2.2.0', date: 'December 26, 2026', items: [
       'The wheel now matches your list: one even slice for each food that can come up.',
       'Slices are plain colors with no numbers, so a long list still looks clean.',

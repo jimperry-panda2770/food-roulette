@@ -12,22 +12,22 @@ Can't decide what to eat? Spin. Scan packages, add leftovers, and a colorful whe
 
 ## Privacy
 
-Each phone keeps its own foods and picks. There are no accounts. Only a barcode number leaves the phone, sent to [Open Food Facts](https://world.openfoodfacts.org) to get the food's name, nutrition and package details. Photos of packages are read on the phone and never sent. Clearing the browser's data erases everything, so save a backup in Settings now and then.
+Each phone keeps its own foods and picks. There are no accounts. A barcode number is sent to [Open Food Facts](https://world.openfoodfacts.org) to get the food's name, nutrition and package details. Feedback sends stars, a comment and the app's version, never a name or email. Photos of packages are read on the phone and never sent. Clearing the browser's data erases everything, so save a backup in Settings now and then.
 
 ## Updating it
 
-Change `version` and add a note at the top of the list in `version.js`. Phones then show "An update is ready" with those notes, and people choose when to install it.
+Raise `version` and add a note at the top of the list in `version.js`. Phones then show the old and new version with the main change, and people choose when to install it.
 
 ## Files
 
 - `index.html`, `styles.css`, `app.js`: the app
-- `version.js`: the version number, the What's new notes and the feedback address
+- `version.js`: the version number, the What's new notes and the addresses the app uses
 - `guides.js`: cooking directions, times and the words that match each food
 - `label.js`: reads photos of cooking directions and nutrition labels, on the phone
 - `scanner.js`: reads barcodes on phones that can't do it by themselves
 - `reader/`: reads the words in package photos, on the phone
 - `sw.js`: opens the app without a signal and handles updates
-- `manifest.webmanifest`, the `icon-` files: Home Screen install
+- `manifest.webmanifest`, the `icon-` files, `qr.svg`: installing and sharing
 
 ## Credits
 
