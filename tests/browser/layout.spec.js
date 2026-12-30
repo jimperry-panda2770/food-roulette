@@ -4,7 +4,8 @@ const { AxeBuilder } = require('@axe-core/playwright'), { test, expect, tab, mor
 const SCREENS = [[320, 568, 'small phone'], [390, 844, 'phone'], [844, 390, 'phone on its side'], [820, 1180, 'tablet'], [1440, 900, 'computer']];
 const TABS = ['Spin', 'Foods', 'Shopping'], SHEETS = ['What\'s new', 'Share this app', 'Put it on your phone', 'Feedback and rating', 'Vote on ideas', 'About this app'], SETTINGS = ['Colors', 'Text', 'Sound and motion', 'Leftovers', 'Shopping list', 'Voice helper', 'Nutrition', 'Examples', 'Setup and walkthroughs', 'Backup and erase'];
 const looks = change => data({ settings: { ...data().settings, ...change } });
-const tooWide = page => page.evaluate(() => { const box = document.querySelector('dialog[open]') || document.documentElement; return [...box.querySelectorAll('*')].filter(e => !e.closest('.sr') && !e.closest('svg') && e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.outerHTML.slice(0, 90)).concat(box.scrollWidth > box.clientWidth + 1 ? ['sideways scrolling'] : []); });
+// Anything past the edge of the screen, sideways scrolling, and words cut off inside a button.
+const tooWide = page => page.evaluate(() => { const box = document.querySelector('dialog[open]') || document.documentElement; return [...box.querySelectorAll('*')].filter(e => !e.closest('.sr') && !e.closest('svg') && e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.outerHTML.slice(0, 90)).concat([...box.querySelectorAll('button, .btn, .seg span')].filter(e => e.getClientRects().length && !e.classList.contains('sr') && e.scrollWidth > e.clientWidth + 1).map(e => `cut off: ${e.innerText}`)).concat(box.scrollWidth > box.clientWidth + 1 ? ['sideways scrolling'] : []); });
 async function axe(page) { const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); return violations.map(v => `${v.id}: ${v.nodes.map(n => `${n.target} ${n.any[0]?.message ?? ''}`).join(' | ')}`); }
 // Visits every screen and sheet, and runs a check on each.
 async function everywhere(page, check) {
@@ -17,12 +18,8 @@ async function everywhere(page, check) {
   await more(page, 'Settings'); await check('Settings'); for (const name of SETTINGS) { await page.locator('main .ln', { hasText: name }).first().click(); await check(name); await page.keyboard.press('Escape'); } await page.getByRole('button', { name: 'Help', exact: true }).click(); await check('Help');
 }
 
-// Known and not fixed yet: Add food scrolls 8 pixels sideways on the smallest phone, with the largest text in Lexend.
-// Once the app is fixed, this test fails until the line is taken out. Nothing else may be added here without Jim's yes.
-const KNOWN_WIDE = '320 xxl lexend';
-
 // The two letterings that come with the app, because they look the same on every computer. Standard uses whatever font the device has.
-for (const [width, height, name] of SCREENS) for (const text of ['normal', 'xxl']) for (const font of ['atkinson', 'lexend']) test(`nothing is cut off on a ${name}, with ${text === 'xxl' ? 'the largest' : 'standard'} text in ${font}`, async ({ page, site }) => { test.setTimeout(120_000); await page.setViewportSize({ width, height }); await site.open(page, looks({ text, font })); await everywhere(page, async where => { expect(await tooWide(page), where).toEqual(where === 'Add' && KNOWN_WIDE === `${width} ${text} ${font}` ? ['sideways scrolling'] : []); }); });
+for (const [width, height, name] of SCREENS) for (const text of ['normal', 'xxl']) for (const font of ['atkinson', 'lexend']) test(`nothing is cut off on a ${name}, with ${text === 'xxl' ? 'the largest' : 'standard'} text in ${font}`, async ({ page, site }) => { test.setTimeout(120_000); await page.setViewportSize({ width, height }); await site.open(page, looks({ text, font })); await everywhere(page, async where => { expect(await tooWide(page), where).toEqual([]); }); });
 
 for (const mode of ['light', 'dark']) for (const theme of ['diner', 'ocean', 'garden', 'berry', 'stone', 'fantastic', 'high contrast']) test(`accessibility: ${theme}, ${mode}`, async ({ page, site }) => { test.setTimeout(120_000); await page.emulateMedia({ reducedMotion: 'reduce' }); await site.open(page, looks({ mode, look: theme === 'high contrast' ? 'diner' : theme, contrast: theme === 'high contrast' })); await everywhere(page, async where => { expect(await axe(page), where).toEqual([]); }); });
 

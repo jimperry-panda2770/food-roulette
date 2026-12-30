@@ -33,13 +33,28 @@ test('a phone that won’t save says so', async ({ page, site }) => { await site
 
 test('erasing leaves our other apps alone', async ({ page, site }) => { await site.open(page, data(), { more: { 'needs-list.data': 'keep me', 'fun-roulette.data': 'me too' } }); await setting(page, 'Backup and erase'); await press(page, 'Erase everything'); await press(page, 'Erase everything'); await expect(page.locator('#sheet-title')).toHaveText('Welcome to Food Roulette'); expect(await page.evaluate(() => [localStorage.getItem('needs-list.data'), localStorage.getItem('fun-roulette.data')])).toEqual(['keep me', 'me too']); });
 
-// Files edited by hand or damaged in ways that are still JSON. Opening one may never leave the app stuck.
-const ODD = { 'an unknown theme': { settings: { look: 'neon' } }, 'a theme named after something built in': { settings: { look: 'constructor' } }, 'an odd text size': { settings: { text: 'toString' } }, 'nothing where "seen" should be': { seen: null }, 'nothing where "skip" should be': { skip: null }, 'settings that aren’t settings': { settings: 'x' }, 'foods with odd parts': { foods: [food('a', 'Toast', { steps: 'x', qty: 'many', made: 'soon', nut: 7, pkg: [] }), null, 5, { id: 'n' }] }, 'names that aren’t words': { foods: [food('a', { x: 1 })], picks: [{ id: 'p', name: 7, at: 'x' }], shop: [{ id: 's', name: null }] } };
-// Known and not fixed yet: the first and last leave the app stuck, even after closing it, and the middle one stops without a word. They are expected to fail. Once app.js is fixed, the tests will say
-// "expected to fail, but passed". Then take the names out. Nothing else may be added here without Jim's yes.
-const KNOWN = ['a theme named after something built in', 'nothing where "seen" should be', 'nothing where "skip" should be'];
-for (const [what, odd] of Object.entries(ODD)) test(`restoring a file with ${what} never leaves the app stuck`, async ({ page, site }) => {
-  test.fail(KNOWN.includes(what), 'Known and not fixed yet');
-  await site.open(page); await setting(page, 'Backup and erase'); await pick(page, JSON.stringify({ ...data(), ...odd })); await Promise.race([sheet(page).getByRole('button', { name: 'Restore', exact: true }).waitFor(), page.locator('#toast', { hasText: 'That isn\'t' }).waitFor()]); if (await sheet(page).getByRole('button', { name: 'Restore', exact: true }).count()) { await press(page, 'Restore'); await expect(page.locator('#toast'), 'it says how it ended').toContainText('Restored.'); }
-  await page.reload(); if (await sheet(page).isVisible()) await page.keyboard.press('Escape'); if (await page.locator('#tour').isVisible()) await page.keyboard.press('Escape'); await expect(page.locator('main h1')).toBeVisible();
+// Saved information that is damaged or edited, but still readable as JSON. It may never leave the app stuck, and every food has to stay.
+const ODD = {
+  'an unknown theme': { settings: { look: 'neon' } }, 'a theme named after something built in': { settings: { look: 'constructor' } }, 'an odd text size': { settings: { text: 'toString' } }, 'odd choices everywhere': { settings: { mode: 5, font: null, motion: 'full spin', steps: {}, wake: 'constructor', runOut: 'valueOf', days: 'x' } },
+  'nothing where "seen" should be': { seen: null }, 'a word where "seen" should be': { seen: 'yes' }, 'nothing where "skip" should be': { skip: null }, 'a skip list that isn’t a list': { skip: { day: '2027-01-06', ids: 'x' } }, 'settings that aren’t settings': { settings: 'x' }, 'empty settings': { settings: null }, 'lists that aren’t lists': { picks: {}, shop: 'x', ideas: null, names: null }
+};
+const works = async page => { await expect(page.locator('main h1')).toBeVisible(); await page.locator('main .btn.main').click(); await expect(page.locator('h1.result').or(page.locator('h1', { hasText: 'Spinning' }))).toBeVisible(); };
+const settle = async page => { for (const box of ['#sheet', '#tour', '#sheet']) if (await page.locator(box).isVisible()) await page.keyboard.press('Escape'); };
+const names = async page => (await saved(page)).foods.map(f => f.name);
+
+for (const [what, odd] of Object.entries(ODD)) test(`an app already holding ${what} opens again, with every food`, async ({ page, site }) => {
+  await site.open(page, { ...data(), ...odd }); await settle(page); await tab(page, 'Foods'); await expect(page.locator('.ledger li')).toHaveCount(7); await tab(page, 'Spin'); await works(page); expect(await names(page)).toEqual(data().foods.map(f => f.name));
+});
+
+for (const [what, odd] of Object.entries(ODD).filter(([, o]) => !('picks' in o))) test(`restoring a file with ${what} works`, async ({ page, site }) => {
+  await site.open(page, data({ foods: [food('mine', 'Mine')] })); await setting(page, 'Backup and erase'); await pick(page, JSON.stringify({ ...data(), ...odd })); await press(page, 'Restore'); await expect(page.locator('#toast')).toContainText('Restored.'); expect(await names(page)).toEqual(data().foods.map(f => f.name)); await page.reload(); await settle(page); await tab(page, 'Spin'); await works(page);
+});
+
+test('examples are never mixed into someone’s own foods', async ({ page, site }) => { await site.open(page, { ...data(), seen: null }); expect((await saved(page)).foods.some(f => f.sample)).toBe(false); await expect(page.locator('#sheet')).toBeHidden(); });
+
+test('foods with odd parts are kept when they have a name', async ({ page, site }) => { await site.open(page, data({ foods: [food('a', 'Toast', { steps: 'x', qty: 'many', made: 'soon', nut: 7, pkg: [], where: 5, way: {} }), null, 5, { id: 'n' }, food('b', 7)], picks: [{ id: 'p', name: 7, at: 'x' }, { id: 'q', name: { a: 1 }, at: 5 }], shop: [{ id: 's', name: 9 }] })); for (const name of ['Foods', 'Shopping', 'Spin']) { await tab(page, name); await expect(page.locator('main h1')).toBeVisible(); } await tab(page, 'Foods'); await expect(page.locator('.ledger h2')).toHaveText(['7', 'Toast']); });
+
+test('a restore that can’t be shown changes nothing, and says so', async ({ page, site }) => {
+  site.edit('app.js', 'foods() {', "foods() { if (D.foods.some(f => f.name === 'Boom')) throw new Error('boom');"); await site.open(page); await tab(page, 'Foods'); await sheet(page).evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<input type="file" id="restore">'); }); const before = await raw(page); await pick(page, JSON.stringify(data({ foods: [food('x', 'Boom')] }))); await press(page, 'Restore');
+  await expect(page.locator('#toast')).toContainText('That backup couldn\'t be used. Nothing changed.'); expect(await raw(page)).toBe(before); await expect(page.locator('.ledger li')).toHaveCount(7);
 });

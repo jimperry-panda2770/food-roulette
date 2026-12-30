@@ -34,7 +34,7 @@ All our apps share one web address and one storage area, so the beginning of eac
 
 ### Changing it is high risk
 
-There are no upgrade steps. Each time the app opens, `tidy()` in `app.js` cleans everything and fills in what is missing. Before any change here:
+There are no upgrade steps. Each time the app opens, `tidy()` in `app.js` cleans everything and fills in what is missing. It also checks each part, so an edited or damaged backup can't stop the app from starting. A new part or setting needs a check there too. Before any change here:
 
 1. Add a test that opens information saved by the published version, and see it fail.
 2. Teach `tidy()` the new part. Keep reading the old one.
