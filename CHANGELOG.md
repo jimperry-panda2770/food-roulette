@@ -7,6 +7,19 @@ Use these headings when they apply: Added, Changed, Fixed, Removed, Security, **
 
 Versions up to 2.9.0 were copied from `version.js` when this file was started.
 
+## [2.11.0] - 2026-12-30
+
+### Added
+- **My usual** on the Spin screen. It was only offered after four spins.
+- **Make this my usual** and **Stop using as my usual** behind a food's three dots.
+- A read aloud button beside each cooking step.
+
+### Changed
+- Without a chosen usual, the food picked most is offered only after two picks, and Choose from no longer hides it.
+
+### Saved data
+- A food can hold `usual: true`. `tidy()` keeps it on one food only, never on leftovers, and adds nothing to the others. Older versions ignore it.
+
 ## [2.10.0] - 2026-12-30
 
 ### Added

@@ -28,6 +28,7 @@ All our apps share one web address and one storage area, so the beginning of eac
 ```
 
 - `foods` holds foods and leftovers. `qty: null` means it isn't counted. `made` decides when leftovers are too old.
+- `usual: true` marks the one food offered by **My usual**. No other food has the part at all.
 - `picks` is every food someone chose, with the time.
 - `names` remembers scanned barcodes, so they aren't looked up twice.
 - `v` has always been 1. Nothing reads it yet.

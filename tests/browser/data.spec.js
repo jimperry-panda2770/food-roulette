@@ -14,6 +14,10 @@ test('information from the first version, with parts missing, opens with sensibl
 
 test('the version note from before 2.3.0 is found and moved', async ({ page, site }) => { await site.open(page, data(), { more: { 'foodroulette.version': '2.2.0' } }); await expect(page.locator('#update')).toContainText(`Updated to version ${site.app.version}`); expect(await saved(page, 'food-roulette.version')).toBe(site.app.version); expect(await page.evaluate(() => localStorage.getItem('foodroulette.version'))).toBeNull(); });
 
+test('only one food is ever the usual, and nothing is added to the others', async ({ page, site }) => {
+  await site.open(page, data({ foods: [food('l', 'Rice', { kind: 'leftover', made: '2027-01-05', usual: true }), food('x', 'Tea', { usual: 'yes' }), food('a', 'Toast', { usual: true }), food('b', 'Soup', { usual: true })] })); await addShop(page, 'Milk'); const { foods } = await saved(page); expect(foods.map(f => f.usual)).toEqual([undefined, undefined, true, undefined]); expect(foods.map(f => 'usual' in f)).toEqual([false, false, true, false]);
+});
+
 test('damaged information is put aside whole', async ({ page, site }) => { const bad = JSON.stringify(data()).slice(0, 400); await site.open(page, bad); await expect(page.locator('main')).toBeVisible(); expect(await page.evaluate(k => localStorage.getItem(`${k}.damaged`), KEY)).toBe(bad); });
 
 test('a backup file brings everything back exactly', async ({ page, site }) => {
