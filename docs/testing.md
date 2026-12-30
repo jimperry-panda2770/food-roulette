@@ -39,13 +39,6 @@ The tests never reach Open Food Facts, feedback or voting. Their foods, barcode 
 
 A new screen that shows words from people, files or a service belongs in `everyScreen` in `injection.spec.js`. Nothing adds it by itself.
 
-## Known and not fixed yet
-
-The tests name each of these, and will say so once the app is fixed.
-
-- **Restoring an edited or damaged backup can leave the app stuck.** If the file has a theme named after something built into JavaScript, or nothing where `skip` should be, the app saves it and then can't open, even after a reload. With nothing where `seen` should be, it stops without a message. Backups made by the app are never like this. `tidy()` in `app.js` needs to check these parts, and `data.spec.js` has the examples.
-- **Add food scrolls 8 pixels sideways** on a 320-pixel screen with the largest text in Lexend.
-
 ## Which browser
 
 The tests run in **Chromium**, the engine inside Chrome and Edge. It is the only engine our apps support. Each test runs twice: at a computer's size (`chromium`) and at a phone's size with touch (`phone`).

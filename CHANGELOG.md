@@ -7,6 +7,19 @@ Use these headings when they apply: Added, Changed, Fixed, Removed, Security, **
 
 Versions up to 2.9.0 were copied from `version.js` when this file was started.
 
+## [2.9.1] - 2026-12-30
+
+### Fixed
+- `tidy()` checks `seen`, `skip` and every setting with a fixed list of choices. Before, a theme named after something built into JavaScript, or nothing where `skip` should be, stopped the app from starting.
+- Restoring shows the backup before saving it. If that fails, the old information stays.
+- With the two largest text sizes on a narrow phone, buttons stack or wrap, so no word is cut off.
+
+### Changed
+- Removed three unused names in `app.js`, and their exceptions in `eslint.config.js`.
+
+### Saved data
+- The shape didn't change. Information saved by 2.9.0 opens as it was.
+
 ## [2.9.0] - 2026-12-30
 
 ### Changed

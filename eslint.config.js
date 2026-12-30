@@ -28,9 +28,7 @@ module.exports = [
   { files: ['*.js'], ignores: ['working.js'], languageOptions: { globals: names('Working') } },
   { files: ['working.js', 'vote.js'], rules: { 'no-unused-vars': ['error', { varsIgnorePattern: '^(Working|Vote)$' }] } },
   { files: ['version.js', 'guides.js', 'label.js', 'sw.js'], rules: { strict: 'off' } },
-  // app.js was written before these checks. It has three leftover names. They do no harm, and tidying them would send everyone
-  // an update for nothing. Remove these exceptions the next time app.js changes.
-  { files: ['app.js'], languageOptions: { globals: names('Vote MediaMetadata Notification ImageCapture BarcodeDetector') }, rules: { strict: ['error', 'function'], 'no-unused-vars': ['error', { varsIgnorePattern: '^timeOf$', argsIgnorePattern: '^[kf]$', caughtErrors: 'all' }] } },
+  { files: ['app.js'], languageOptions: { globals: names('Vote MediaMetadata Notification ImageCapture BarcodeDetector') }, rules: { strict: ['error', 'function'] } },
   { files: ['label.js'], languageOptions: { globals: names('createImageBitmap') } },
   { files: ['sw.js'], languageOptions: { globals: names('importScripts') } },
   { files: ['eslint.config.js', 'playwright.config.js', 'scripts/**/*.js', 'tests/**/*.js'], languageOptions: { ecmaVersion: 2024, sourceType: 'commonjs', globals: node }, rules },

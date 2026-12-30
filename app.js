@@ -61,8 +61,10 @@ function applyLook() {
   Object.assign(h.dataset, { text: s.text, look: s.look, mode: s.mode, font: s.font, contrast: s.contrast ? 'high' : 'normal' });
   $('meta[name=theme-color]').content = getComputedStyle(h).getPropertyValue('--bar').trim() || '#3b1236';
 }
+// A backup can be edited or damaged and still open. Every part is checked, so nothing in it can keep the app from starting.
+function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); } // a function, because read() runs before this line
 function tidy(x) {
-  const f = fresh(), d = Object.assign(f, x, { settings: Object.assign(f.settings, x?.settings) });
+  const f = fresh(), d = Object.assign(f, x, { settings: Object.assign(f.settings, isObj(x?.settings) ? x.settings : {}) });
   for (const k of ['foods', 'picks', 'shop', 'ideas']) d[k] = (Array.isArray(d[k]) ? d[k] : []).filter(r => r && typeof r === 'object' && r.id).map(r => ({ ...r, id: String(r.id).replace(/[^\w-]/g, '') }));
   if (!x?.settings?.runOut && x?.settings?.autoShop === false) d.settings.runOut = 'off'; if (!Object.hasOwn(RUNOUT, d.settings.runOut)) d.settings.runOut = 'ask'; delete d.settings.autoShop;
   if (!Object.hasOwn(WAKE, d.settings.wake)) d.settings.wake = ''; d.settings.wakeOwn = String(d.settings.wakeOwn || '').replace(/[<>"&]/g, '').trim().slice(0, 30);
@@ -71,7 +73,10 @@ function tidy(x) {
   d.foods.forEach(f => { f.nut = cleanNut(f.nut); f.pkg = cleanPkg(f.pkg); f.stepsFrom = FROM(f); f.maker = webLink(f.maker); f.noDirs = f.noDirs === true; });
   d.names = Object.fromEntries(Object.entries(d.names && typeof d.names === 'object' ? d.names : {}).filter(([k, v]) => /^\d+$/.test(k) && v?.name).map(([k, v]) => [k, { name: String(v.name), brand: String(v.brand || ''), nut: cleanNut(v.nut), pkg: cleanPkg(v.pkg), steps: Array.isArray(v.steps) ? v.steps.map(String) : [], stepsFrom: FROM(v), maker: webLink(v.maker), noDirs: v.noDirs === true }]));
   d.picks = d.picks.filter(p => p.name && !isNaN(new Date(p.at)));
-  if (!LOOKS[d.settings.look]) d.settings.look = 'diner'; if (!TEXTS[d.settings.text]) d.settings.text = 'normal';
+  if (!isObj(d.seen)) d.seen = d.foods.length ? { samples: true, wizard: true } : {}; // no examples mixed into someone's own foods
+  d.skip = { day: String(d.skip?.day || ''), ids: Array.isArray(d.skip?.ids) ? d.skip.ids.map(String) : [] };
+  const s = d.settings, pick = (k, ok, or) => { if (!ok.includes(s[k])) s[k] = or; };
+  pick('look', Object.keys(LOOKS), 'diner'); pick('text', Object.keys(TEXTS), 'normal'); pick('mode', ['phone', 'light', 'dark'], 'phone'); pick('font', ['plain', 'atkinson', 'lexend'], 'plain'); pick('motion', ['phone', 'full', 'gentle', 'off'], 'phone'); pick('steps', ['one', 'all'], 'one');
   d.settings.days = clamp(Math.round(+d.settings.days) || 3, 1, 4);
   return d;
 }
@@ -135,7 +140,6 @@ function waysOf(f) {
   return g.ways;
 }
 const wayOf = f => { const w = waysOf(f); return w.find(x => x.name === f.way) || w[0]; };
-const timeOf = f => { const m = wayOf(f).mins; return m ? `About ${m} ${m === 1 ? 'minute' : 'minutes'}` : EFFORT[f.effort]; };
 const UNIT = { s: 1, m: 60, h: 3600 }, FRAC = { '½': .5, '¼': .25, '¾': .75, '1/2': .5, '1/4': .25, '3/4': .75 };
 const TIME = /(\d+(?:\.\d+)?)?\s?(1\/2|1\/4|3\/4|[½¼¾])?(?:\s?(?:to|-|–)\s?\d+(?:\.\d+)?\s?(?:1\/2|1\/4|3\/4|[½¼¾])?)?[\s-]?(sec|min|hour|hr)[a-z]*\.?/i;
 // The first time in a step, using the lower number of a range. "1 minute 30 seconds" and "1 1/2 minutes" are both 90 seconds.
@@ -497,7 +501,7 @@ function draw(focus) {
   <nav class="tabs" aria-label="Main menu">${TABS.map(([k, t, ico]) => { const x = flag[k] || null, menu = k === 'add' || k === 'more'; return `<button data-do="${menu ? k + 'sheet' : 'tab'}" data-id="${k}" class="${k === 'add' ? 'add ' : ''}${x ? x[1] : ''}" ${k === here ? 'aria-current="page"' : ''} ${menu ? 'aria-haspopup="dialog"' : ''}><span class="pill">${icon(ico || k)}${x ? x[2].replace('<i', '<i aria-hidden="true"') : ''}</span><span>${t}</span>${x ? `<span class="sr">${x[0]}</span>` : ''}</button>`; }).join('')}</nav>`;
   if (focus) (app.querySelector(focus) || app.querySelector('h1'))?.focus({ preventScroll: true });
 }
-const go = t => { if (spinning) return; tab = t; seek = ''; landed = null; lastTap = 'h1'; close(); draw('h1'); scrollTo(0, 0); maybeTour(t); };
+const go = t => { if (spinning) return; tab = t; seek = ''; landed = null; lastTap = 'h1'; close(); draw('h1'); scrollTo(0, 0); maybeTour(); };
 
 // One even slice for each food that can come up, with nothing written on it. The food is a surprise until it lands.
 const pt = (a, r) => { const x = (a - 90) * Math.PI / 180; return (r * Math.cos(x)).toFixed(2) + ' ' + (r * Math.sin(x)).toFixed(2); };
@@ -880,7 +884,7 @@ function wizard(n = 0) {
     save(); if (n < end) return wizard(n + 1);
     close();
   }, n ? 'Finish later' : 'Skip setup');
-  onClose = () => { D.seen.wizard = true; save(); tab = 'spin'; draw('h1'); maybeTour('spin'); };
+  onClose = () => { D.seen.wizard = true; save(); tab = 'spin'; draw('h1'); maybeTour(); };
 }
 
 /* ---------- Walkthroughs ---------- */
@@ -911,7 +915,7 @@ const TOURS = {
 let T = null;
 function tourTab(t) { if (tab !== t || landed) { tab = t; landed = null; draw(); } }
 function startTour(k) { close(); if (spinning) return; tourTab(TOURS[k].steps[0][3] || k); T = { k, i: 0 }; showTour(); }
-function maybeTour(k) { if (sheet.open || tour.open || !D.seen.wizard) return; if (!D.seen.all2) startTour('all'); }
+function maybeTour() { if (sheet.open || tour.open || !D.seen.wizard) return; if (!D.seen.all2) startTour('all'); }
 function showTour() {
   hush();
   const whole = T.k === 'all', list = whole ? TOURS.all.steps : TOURS[T.k].steps.filter(s => app.querySelector(s[0])), s = list[T.i];
@@ -961,7 +965,7 @@ function feedbackSheet() {
   open('Feedback', `${D.ideas.length ? '<p>Here\'s what you wrote before but hadn\'t sent.</p>' : ''}<form><fieldset class="stars"><legend>How do you like it?</legend>${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="stars" value="${n}" ${n === had ? 'checked' : ''}><span class="sr">${n} ${n === 1 ? 'star' : 'stars'}: ${WORDS5[n]}</span>${icon('star')}</label>`).join('')}<output>${had ? WORDS5[had] : 'Tap a star'}</output></fieldset>
     <fieldset><legend>What would you like to tell us?</legend>${seg('kind', { Idea: 'Idea', Problem: 'Problem', Question: 'Question', Comment: 'Comment' }, 'Idea')}</fieldset>
     <label>Comment <span class="soft">(optional)</span><textarea name="comment" rows="4" maxlength="1000">${esc(D.ideas.map(i => i.text).join('\n').slice(0, 1000))}</textarea></label>
-    <p class="error" role="alert"></p><p class="soft small">Sends your stars, comment, the app’s version and a random number for this phone. No name or email.${waiting ? ` ${waiting} waiting to be sent.` : ''}</p><button class="btn main big" type="submit">Send</button></form>`, async (d, f) => {
+    <p class="error" role="alert"></p><p class="soft small">Sends your stars, comment, the app’s version and a random number for this phone. No name or email.${waiting ? ` ${waiting} waiting to be sent.` : ''}</p><button class="btn main big" type="submit">Send</button></form>`, async d => {
     const stars = +d.get('stars') || 0, comment = d.get('comment').trim();
     if (!comment && (!stars || stars === had)) throw stars ? 'Change your stars or add a comment.' : 'Tap a star or write a comment.';
     const box = store.get('outbox') || []; box.push({ app: APP.id, id: newId(), phone: phoneId(), version: APP.version, stars: stars === had ? 0 : stars, kind: comment ? d.get('kind') : 'Rating', comment, admin: false });
@@ -1010,7 +1014,11 @@ function backup() {
 async function restore(file) {
   try {
     const x = JSON.parse(await file.text()); if (!x || !Array.isArray(x.foods) || !Array.isArray(x.picks)) throw 0;
-    const d = tidy(x); ask('Restore this backup?', `It has ${d.foods.length} foods and ${d.picks.length} picks. They replace what's on this phone now.`, 'Restore', () => { D = d; D.seen.samples = true; save(); draw('h1'); toast('Restored.'); });
+    const d = tidy(x); ask('Restore this backup?', `It has ${d.foods.length} foods and ${d.picks.length} picks. They replace what's on this phone now.`, 'Restore', () => {
+      const old = D, was = landed; D = d; D.seen.samples = true; landed = null;
+      try { draw('h1'); } catch { D = old; landed = was; draw('h1'); toast('That backup couldn\'t be used. Nothing changed.'); return; } // shown first, saved only if that works
+      save(); toast('Restored.');
+    });
   } catch { toast('That isn\'t a Food Roulette backup file.'); }
 }
 
@@ -1140,6 +1148,6 @@ navigator.storage?.persist?.().catch(() => {});
 if (!D.seen.samples) { loadSamples(); save(); }
 draw(); wakeTimer(); startUpdates();
 if (!D.seen.wizard) wizard(0);
-else if (location.hash === '#scan') scanSheet(); else if (location.hash === '#leftovers') foodSheet(null, 'leftover'); else if (localStorageHas(PENDING)) resumeSnap(); else if (!(localStorageHas(PASTING) && resumePaste())) maybeTour('spin');
+else if (location.hash === '#scan') scanSheet(); else if (location.hash === '#leftovers') foodSheet(null, 'leftover'); else if (localStorageHas(PENDING)) resumeSnap(); else if (!(localStorageHas(PASTING) && resumePaste())) maybeTour();
 if (location.hash) try { history.replaceState(null, '', location.pathname); } catch { /* fine */ }
 })();

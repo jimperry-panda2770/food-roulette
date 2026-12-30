@@ -253,3 +253,9 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 #alarm { border-radius: 0; } .steps .tcard .check { padding: 0; min-height: 48px; font-size: 1rem; } .steps .tcard label:has(:checked) span { text-decoration: none; }
 /* The four kinds of feedback sit two by two, so the words fit at every text size */
 :root .seg:has([name=kind]) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } :root .seg:has([name=kind]) label { border: 0; } :root .seg:has([name=kind]) label:nth-child(even) { border-left: 1px solid var(--edge); } :root .seg:has([name=kind]) label:nth-child(n+3) { border-top: 1px solid var(--edge); }
+/* Large text on a narrow phone: buttons stack or wrap, so no word is cut off */
+@media (max-width: 480px) {
+  :is(html[data-text=xl], html[data-text=xxl]) :is(.tiles, #sheet form > .pair) { grid-template-columns: minmax(0, 1fr); }
+  :is(html[data-text=xl], html[data-text=xxl]) .foot { flex-wrap: wrap; } :is(html[data-text=xl], html[data-text=xxl]) .foot .btn { min-width: min-content; padding-inline: .5rem; }
+}
+@media (max-width: 340px) { :is(html[data-text=xl], html[data-text=xxl]) nav.tabs button { font-size: 13px; } }
