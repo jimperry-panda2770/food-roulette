@@ -77,6 +77,12 @@ test('a photo and a running timer are covered in the picture', async ({ page, si
   await watch(page); await site.open(page, { ...secret(), foods: [food('a', 'Zelda', { steps: ['Quimby heats it 2 minutes.'], stepsFrom: 'web' })] }); await tab(page, 'Foods'); await page.locator('main .dots').click(); await btn(page, 'How to make it'); await sheet(page).locator('.timer').click(); await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 40; const i = new Image(); i.src = c.toDataURL(); await i.decode(); document.querySelector('#how').append(i); }); none(await picture(page), 'steps'); await page.keyboard.press('Escape'); none(await picture(page), 'the timer bar');
 });
 
+for (const [row, title] of [['Scan a barcode', 'Scan a barcode'], ['Snap the directions', 'Snap the directions']]) test(`the live camera view is covered in the picture: ${title}`, async ({ page, site }) => {
+  await watch(page); await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); setInterval(() => { g.fillStyle = '#f00'; g.fillRect(0, 0, 320, 240); }, 30); g.fillRect(0, 0, 320, 240); return c.captureStream(30); }; });
+  await site.open(page); if (row === 'Scan a barcode') { await tab(page, 'Add'); await btn(page, row); } else { await tab(page, 'Foods'); await page.getByRole('button', { name: 'More for Tomato soup' }).click(); await btn(page, row); }
+  await expect(page.locator('#sheet-title')).toHaveText(title); await expect.poll(() => page.locator('#cam video').evaluate(v => v.videoWidth)).toBe(320); none(await picture(page), title);
+});
+
 /* ---------- The Spin screen fits ---------- */
 const room = page => page.evaluate(() => { const nav = document.querySelector('nav.tabs').getBoundingClientRect().top, low = l => Math.max(0, ...[...document.querySelectorAll(l)].map(b => b.getBoundingClientRect().bottom)); return { main: low('.hero .btn.main') <= nav, all: low('.hero button') <= nav + 1 }; });
 for (const [width, height] of [[320, 568], [360, 640], [390, 844], [667, 375], [740, 360]]) for (const text of ['normal', 'xxl']) test(`the buttons fit on the Spin screen, ${width} by ${height}, ${text} text`, async ({ page, site }) => {

@@ -220,7 +220,7 @@ function endSnap() { if (!SNAP) return; SNAP = null; try { localStorage.removeIt
 async function snapSheet(f, kind, problem = '') {
   stopCamera(); SNAP = { f, kind, n: ++snapCount }; note('photo');
   const file = (id, text, extra = '', cls = '') => `<div class="snap"><input class="sr" type="file" id="${id}" accept="image/*" ${extra}><label class="btn ${cls}" for="${id}">${text}</label></div>`;
-  open(TIPS[kind][0], `<p class="error" role="alert">${esc(problem)}</p><p>${TIPS[kind][1]} Hold it flat, in good light, away from glare.</p><div id="cam" class="whole"><video playsinline muted aria-label="Camera view"></video></div><p id="camsay" role="status">Starting the camera…</p>
+  open(TIPS[kind][0], `<p class="error" role="alert">${esc(problem)}</p><p>${TIPS[kind][1]} Hold it flat, in good light, away from glare.</p><div id="cam" class="whole" data-private><video playsinline muted aria-label="Camera view"></video></div><p id="camsay" role="status">Starting the camera…</p>
   <button data-safe class="btn main big" type="button" data-do="shutter" disabled>Take the photo</button><button data-safe class="btn" type="button" data-do="light" hidden>Light on</button><div id="phonecam" hidden>${file('snapcam', 'Use the phone\'s camera app', 'capture="environment"', 'main big')}</div>${file('snappick', 'Choose a photo I have')}
   <p class="small soft">The photo is read on your phone and isn't sent anywhere. The first one takes longer and needs internet, because the text reader has to download.</p>`, null, 'Not now');
   const run = scanRun, tell = t => { const el = $('#camsay'); if (el && run === scanRun) el.textContent = t; };
@@ -826,7 +826,7 @@ async function makeReader() {
 }
 async function scanSheet() {
   stopCamera();
-  open('Scan a barcode', `<div id="cam"><video playsinline muted aria-label="Camera view"></video></div><p id="camsay" role="status">Starting the camera…</p><button data-safe class="btn" type="button" data-do="light" hidden>Light on</button>
+  open('Scan a barcode', `<div id="cam" data-private><video playsinline muted aria-label="Camera view"></video></div><p id="camsay" role="status">Starting the camera…</p><button data-safe class="btn" type="button" data-do="light" hidden>Light on</button>
   <form><div><label for="code">Or type the numbers under the barcode</label><input id="code" name="code" inputmode="numeric" autocomplete="off" maxlength="16"></div><p class="error" role="alert"></p><button data-safe class="btn" type="submit">Look it up</button></form>`, d => {
     const c = cleanCode(d.get('code')); if (!c) throw 'Those numbers don\'t add up to a food barcode. Check them and try again.'; gotCode(c);
   }, 'Cancel');
