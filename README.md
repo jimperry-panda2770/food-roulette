@@ -22,6 +22,7 @@ Raise `version` and add a note at the top of the list in `version.js`. Phones th
 
 - `index.html`, `styles.css`, `app.js`: the app
 - `version.js`: the version number, the What's new notes and the addresses the app uses
+- `vote.js`, `vote.css`: vote on ideas. The list comes from the App Feedback script. The same in every app that has it
 - `guides.js`: cooking directions, times and the words that match each food
 - `label.js`: reads photos of cooking directions and nutrition labels, on the phone
 - `scanner.js`: reads barcodes on phones that can't do it by themselves
