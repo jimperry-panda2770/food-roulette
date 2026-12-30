@@ -12,7 +12,7 @@ Can't decide what to eat? Spin. Scan packages, add leftovers, and a colorful whe
 
 ## Privacy
 
-Each phone keeps its own foods and picks. There are no accounts. A barcode number is sent to [Open Food Facts](https://world.openfoodfacts.org) to get the food's name, nutrition and package details. Feedback sends stars, a comment and the app's version, never a name or email. Photos of packages are read on the phone and never sent. Clearing the browser's data erases everything, so save a backup in Settings now and then.
+Each phone keeps its own foods and picks. There are no accounts. A barcode number is sent to [Open Food Facts](https://world.openfoodfacts.org) to get the food's name, nutrition and package details. Feedback sends stars, a comment, the app's version and a random number for that phone, never a name or email. Photos of packages are read on the phone and never sent. Clearing the browser's data erases everything, so save a backup in Settings now and then.
 
 ## Updating it
 
