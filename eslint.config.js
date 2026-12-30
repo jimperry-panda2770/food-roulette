@@ -2,7 +2,7 @@
 // Finds mistakes in the code. Run with: npm run lint. The rules are listed here, so no extra packages are needed.
 const names = list => Object.fromEntries(list.split(/\s+/).map(name => [name, 'readonly']));
 
-const browser = names('self window document navigator location localStorage indexedDB caches crypto fetch console matchMedia getComputedStyle addEventListener setTimeout clearTimeout setInterval clearInterval requestAnimationFrame structuredClone URL Blob FormData Event MessageChannel AbortSignal Request Response SpeechSynthesisUtterance Image Audio Storage DOMException MutationObserver NodeFilter AudioContext CSS URLSearchParams history scrollTo scrollY innerWidth innerHeight dispatchEvent File FileReader TextEncoder TextDecoder');
+const browser = names('self window document navigator location localStorage indexedDB caches crypto fetch console matchMedia getComputedStyle addEventListener setTimeout clearTimeout setInterval clearInterval requestAnimationFrame structuredClone URL Blob FormData Event MessageChannel AbortSignal Request Response SpeechSynthesisUtterance Image Audio Storage DOMException MutationObserver NodeFilter HTMLDialogElement CanvasRenderingContext2D Path2D AudioContext CSS URLSearchParams history scrollTo scrollY innerWidth innerHeight dispatchEvent File FileReader TextEncoder TextDecoder');
 const node = names('require module process __dirname console setTimeout clearTimeout setInterval clearInterval Buffer URL structuredClone fetch AbortSignal');
 
 const rules = {
@@ -26,9 +26,9 @@ module.exports = [
   { files: ['*.js'], languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: { ...browser, ...names('APP') } }, rules: { ...rules, 'no-console': 'error' } },
   // The shared files are written as "const Working = …", so the app can use the name.
   { files: ['*.js'], ignores: ['working.js'], languageOptions: { globals: names('Working') } },
-  { files: ['working.js', 'vote.js'], rules: { 'no-unused-vars': ['error', { varsIgnorePattern: '^(Working|Vote)$' }] } },
+  { files: ['working.js', 'vote.js', 'back.js', 'snapshot.js'], rules: { 'no-unused-vars': ['error', { varsIgnorePattern: '^(Working|Vote|Back|Snapshot)$' }] } },
   { files: ['version.js', 'guides.js', 'label.js', 'sw.js'], rules: { strict: 'off' } },
-  { files: ['app.js'], languageOptions: { globals: names('Vote MediaMetadata Notification ImageCapture BarcodeDetector') }, rules: { strict: ['error', 'function'] } },
+  { files: ['app.js'], languageOptions: { globals: names('Vote Back Snapshot MediaMetadata Notification ImageCapture BarcodeDetector') }, rules: { strict: ['error', 'function'] } },
   { files: ['label.js'], languageOptions: { globals: names('createImageBitmap') } },
   { files: ['sw.js'], languageOptions: { globals: names('importScripts') } },
   { files: ['eslint.config.js', 'playwright.config.js', 'scripts/**/*.js', 'tests/**/*.js'], languageOptions: { ecmaVersion: 2024, sourceType: 'commonjs', globals: node }, rules },

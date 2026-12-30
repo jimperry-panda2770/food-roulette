@@ -3,13 +3,21 @@
 self.APP = {
   id: 'food-roulette',
   name: 'Food Roulette',
-  version: '2.9.1',
+  version: '2.10.0',
   url: 'https://jimperry-panda2770.github.io/food-roulette/',
   // The address that receives feedback. It adds feedback and votes, and gives back only the ideas chosen for the voting list.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
   // The page that lists all the apps. The menu and About this app link to it.
   more: 'https://jimperry-panda2770.github.io/app-list/',
   notes: [
+    { version: '2.10.0', date: 'December 30, 2026', main: 'Your phone’s Back button works, and Feedback is on every screen.', items: [
+      'Your phone’s Back button closes what’s open, or goes back one screen. It asks first if you typed something. On the Spin screen, press it twice to leave.',
+      'The Feedback speech bubble is on every screen and pop-up, even during setup. It opens on top, so nothing you typed is lost, and you can send another.',
+      'Feedback can say which screen you were on, and include a picture of it. You see both first. Words and photos are covered in the picture.',
+      'Light and dark is now System, Light or Dark. System follows your phone, the same as Like my phone did.',
+      'The Spin screen fits better: with the largest text, on small phones, and with your phone on its side.',
+      'The five rating stars always stay on one row.'
+    ] },
     { version: '2.9.1', date: 'December 30, 2026', main: 'A damaged backup can’t lock you out of the app.', items: [
       'Fixed: restoring a backup file that was edited or damaged could leave the app stuck while opening. It now repairs what it can and keeps your foods.',
       'If that already happened to you, the app opens again after this update, with your foods still there.',

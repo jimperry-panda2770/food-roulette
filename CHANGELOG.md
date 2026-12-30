@@ -7,6 +7,24 @@ Use these headings when they apply: Added, Changed, Fixed, Removed, Security, **
 
 Versions up to 2.9.0 were copied from `version.js` when this file was started.
 
+## [2.10.0] - 2026-12-30
+
+### Added
+- `back.js` and `back.css` from the shared kit. Spin is the first screen, and `trail` in `app.js` keeps the screens passed on the way.
+- `snapshot.js` from the shared kit, for a picture of the screen with feedback. Everything in it is covered, except parts marked `data-safe`.
+- Feedback sends `details`: the screen, colors, text, motion and sound settings. People see it and can untick it.
+- Tests for Back, Feedback, the picture with made-up private details, and how the Spin screen fits.
+
+### Changed
+- Feedback has its own window, `#kfeed`, on top of any other, with **Send another**.
+- "Like my phone" and "Same as my phone" are now "System". The saved value is still `phone`.
+- The Spin screen fits at the largest text sizes, on the smallest phones and with the phone on its side.
+- The rating stars never wrap.
+- `scripts/check-kit.js` also checks `back`, `vote` and `snapshot` files in an app without `kit.js`.
+
+### Saved data
+- No change.
+
 ## [2.9.1] - 2026-12-30
 
 ### Fixed

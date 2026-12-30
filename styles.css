@@ -205,7 +205,7 @@ main > .rows { margin-inline: -1rem; } .ledger.rows > li { display: flex; align-
 @media (forced-colors: active) { .seg label:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; } }
 
 /* Sheets: Save, Cancel and Close stay in view */
-dialog { max-height: 94dvh; } #sheet { padding: 1.1rem 1.25rem 0; scroll-padding-bottom: 5.5rem; } #sheet > * + * { margin-top: .8rem; } #sheet form { gap: .85rem; } #sheet > .btn { margin-right: 0; }
+dialog { max-height: 94dvh; } :is(#sheet, #kfeed) { padding: 1.1rem 1.25rem 0; scroll-padding-bottom: 5.5rem; } :is(#sheet, #kfeed) > * + * { margin-top: .8rem; } :is(#sheet, #kfeed) form { gap: .85rem; } #sheet > .btn { margin-right: 0; }
 .foot { position: sticky; bottom: 0; z-index: 1; display: flex; gap: .6rem; margin-inline: -1.25rem; padding: .7rem 1.25rem calc(.8rem + env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--rule); } .foot .btn { min-height: 50px; } .foot .btn + .btn { flex: 1; } .foot .btn:first-child:not(:last-child) { flex: 1; }
 #sheet.tall[open] { height: 94dvh; display: flex; flex-direction: column; } #sheet.tall #how { flex: 1 0 auto; display: flex; flex-direction: column; gap: .7rem; } #sheet.tall #how > * { margin: 0; }
 .stephead { display: flex; align-items: center; gap: .3rem .8rem; flex-wrap: wrap; } .stephead p { flex: 1; } .stephead .btn { min-height: 44px; padding: .2rem .8rem; }
@@ -231,7 +231,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 /* ---------- Shared with Fun Roulette: read aloud, stars, sharing and the update message ---------- */
 .shead, .hd { display: flex; align-items: center; gap: .3rem; } .shead h2 { flex: 1; overflow-wrap: anywhere; } .speak { width: 44px; height: 44px; display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--link); } .speak.on { background: var(--go); color: var(--on-go); }
 .now-reading { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
-.stars { display: flex; flex-wrap: wrap; align-items: center; } .stars legend { font-weight: 700; } .stars label { position: relative; cursor: pointer; border-radius: 10px; padding: .3rem; } .stars input { position: absolute; opacity: 0; } .stars .ico { width: 2.4rem; height: 2.4rem; display: block; color: var(--go); } .stars label:has(~ label :checked) .ico, .stars label:has(:checked) .ico { fill: currentColor; } .stars label:has(:focus-visible) { outline: 3px solid var(--focus); } .stars output { flex-basis: 100%; }
+.stars { display: grid; grid-template-columns: repeat(5, minmax(0, 3rem)); align-items: center; } .stars legend { float: left; grid-column: 1 / -1; font-weight: 700; } .stars label { position: relative; cursor: pointer; border-radius: 10px; padding: .3rem; } .stars input { position: absolute; opacity: 0; } .stars .ico { display: block; width: 100%; max-width: 2.4rem; height: auto; aspect-ratio: 1; color: var(--go); } .stars label:has(~ label :checked) .ico, .stars label:has(:checked) .ico { fill: currentColor; } .stars label:has(:focus-visible) { outline: 3px solid var(--focus); } .stars output { grid-column: 1 / -1; } /* always one row: the stars get smaller before they would ever wrap */
 .qr { display: block; margin-inline: auto; border-radius: 12px; max-width: 100%; }
 #update:not(:empty) { justify-content: flex-start; } #update .row { margin: 0; gap: .4rem; } #update .btn { min-height: 44px; padding: .3rem .8rem; }
 .hrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; } .hrow .speak { color: var(--ink); } .hrow .speak.on { color: var(--on-go); }.hero { position: relative; }
@@ -259,3 +259,31 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
   :is(html[data-text=xl], html[data-text=xxl]) .foot { flex-wrap: wrap; } :is(html[data-text=xl], html[data-text=xxl]) .foot .btn { min-width: min-content; padding-inline: .5rem; }
 }
 @media (max-width: 340px) { :is(html[data-text=xl], html[data-text=xxl]) nav.tabs button { font-size: 13px; } }
+
+/* ---------- Feedback in its own window, with a picture of the screen ---------- */
+#kfeed .foot { margin-top: .8rem; } #kfeed fieldset.stars legend { margin-bottom: .2rem; }
+.snapped { display: flex; align-items: center; gap: .7rem; } .snapped .check { flex: 1; }
+.peek { flex: none; min-width: 44px; padding: 0; overflow: hidden; border: 2px solid var(--edge); border-radius: 8px; background: none; } .peek img { display: block; width: auto; max-width: 7rem; height: 3.8rem; object-fit: cover; margin: auto; }
+.peek.big { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: .4rem; border: 0; border-radius: 0; background: var(--page); } .peek.big img { max-width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+#leave > * + * { margin-top: 0; } #backnote { bottom: calc(var(--nav) + .8rem); }
+
+/* ---------- The Spin screen fits, whatever the phone ---------- */
+/* At the two largest text sizes the headings and wheel stop growing, so there's room for the buttons */
+:is(html[data-text=xl], html[data-text=xxl]) .hero { gap: 8px; padding-block: 8px; } :is(html[data-text=xl], html[data-text=xxl]) .hero h1 { font-size: 32px; } :is(html[data-text=xl], html[data-text=xxl]) .hero h1.result { font-size: 36px; }
+:is(html[data-text=xl], html[data-text=xxl]) :is(.wheelbox, .shot) { min-height: 110px; } :is(html[data-text=xl], html[data-text=xxl]) .hero .btn { padding-block: 4px; line-height: 1.15; } :is(html[data-text=xl], html[data-text=xxl]) .hero p { line-height: 1.25; } .hero .num { font-size: 1rem; }
+:is(html[data-text=xl], html[data-text=xxl]) header.top b { font-size: 20px; }
+@media (max-height: 740px) and (orientation: portrait) {
+  :is(html[data-text=xl], html[data-text=xxl]) .hero h1 { font-size: 26px; } :is(html[data-text=xl], html[data-text=xxl]) .hero h1.result { font-size: 30px; }
+  :is(html[data-text=xl], html[data-text=xxl]) .landed .wheelbox { display: none; } :is(html[data-text=xl], html[data-text=xxl]) .hero .answer .long { font-size: 1.1rem; margin: 0; }
+}
+/* The smallest phones, at standard text */
+@media (max-height: 600px) and (orientation: portrait) { .landed .hero { gap: 4px; padding-block: 4px; } .landed .wheelbox { min-height: 72px; } .landed .hero .btn { min-height: 46px; } .landed .hero .btn.big { min-height: 50px; } .landed .links .link { min-height: 44px; padding: 0; } }
+/* A phone on its side: the wheel or photo sits beside the words and buttons, and the bars are thinner */
+@media (max-height: 500px) and (min-width: 560px) {
+  html { --nav: calc(48px + env(safe-area-inset-bottom)); } header.top { min-height: 48px; } header.top button { height: 46px; }
+  nav.tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 12rem; } nav.tabs .add .pill { margin-top: 0; height: 32px; } .pill { width: 44px; }
+  .hero { padding: 6px 1rem 6px 44%; gap: 4px; } .hero > * { max-width: none; } .hero h1 { font-size: 24px; } .hero h1.result { font-size: 28px; }
+  .hero > :is(.wheelbox, .shot) { position: absolute; left: 1rem; top: 8px; bottom: 8px; width: calc(44% - 2rem); max-width: none; min-height: 0; max-height: calc(100dvh - var(--nav) - 64px); }
+  .hero .btn, .hero .chip { min-height: 44px; padding-block: 2px; } .hero .btn.big { min-height: 48px; font-size: 1.15rem; } .hero p { line-height: 1.25; } .links .link { min-height: 44px; padding: 0; }
+  :is(html[data-text=xl], html[data-text=xxl]) .hero h1 { font-size: 24px; } :is(html[data-text=xl], html[data-text=xxl]) .hero h1.result { font-size: 28px; } :is(html[data-text=xl], html[data-text=xxl]) .hero .btn.big { font-size: 24px; }
+}

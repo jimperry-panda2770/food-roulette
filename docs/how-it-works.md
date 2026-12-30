@@ -45,11 +45,11 @@ There are no upgrade steps. Each time the app opens, `tidy()` in `app.js` cleans
 | To | When | What is sent |
 | --- | --- | --- |
 | Open Food Facts | When someone scans or types a barcode the app hasn't finished learning | The barcode number |
-| The App Feedback script (Google) | When someone presses Send | Stars, kind, comment, the app's version, a random number for the device, and a random number for the message |
+| The App Feedback script (Google) | When someone presses Send | Stars, kind, comment, the app's version, a random number for the device, and a random number for the message. Unless unticked, the screen and the look and sound settings. Only when ticked, a picture of the screen with words and photos covered |
 | The App Feedback script (Google) | When someone opens or sends Vote on ideas | To open it, only the app's name. To vote, the thumbs and the same random numbers |
 | Google, or the maker's page | When someone taps a link to look for directions | The food's name and brand, in the address of the search |
 
-Photos are never sent. The tests check the first three, and that names and lists aren't included. A new address needs Jim's approval, and goes in both `hosts` in `scripts/app-facts.js` and the policy in `index.html`.
+Photos people take are never sent. The tests check the first three, and that names and lists aren't included. A new address needs Jim's approval, and goes in both `hosts` in `scripts/app-facts.js` and the policy in `index.html`.
 
 ## Offline use and updates
 
@@ -62,6 +62,6 @@ Any change to a file people download needs a higher version. Otherwise it never 
 ## How it differs from the template
 
 - Its own saving code, in place of `data.js` and `model.js`, and storage names that don't match its id.
-- No shared `kit.js` yet, only `working.js`, `working.css`, `vote.js` and `vote.css`.
+- No shared `kit.js` yet, only `working.js`, `working.css`, `vote.js`, `vote.css`, `back.js`, `back.css` and `snapshot.js`.
 - The security policy allows inline styles, and `'wasm-unsafe-eval'` and `blob:` for the photo reader.
 - `icon-maskable-512.png` and `reader/` aren't in the offline list.

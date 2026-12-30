@@ -11,7 +11,7 @@ test('every file is kept on the device, in this app’s own folder', async ({ pa
 
 test('without a signal it opens, saves, and shows every screen', async ({ page, context, site }) => {
   await site.open(page); await site.ready(page); await context.setOffline(true); await page.reload(); await eat(page); await page.reload(); expect((await saved(page)).picks).toHaveLength(4);
-  for (const name of ['Foods', 'Shopping', 'Spin']) { await tab(page, name); await expect(page.locator('main h1')).toBeVisible(); } for (const name of ['What\'s new', 'Share this app', 'Feedback and rating', 'About this app']) { await more(page, name); await expect(page.locator('#sheet-title')).toBeVisible(); await page.keyboard.press('Escape'); }
+  for (const name of ['Foods', 'Shopping', 'Spin']) { await tab(page, name); await expect(page.locator('main h1')).toBeVisible(); } for (const name of ['What\'s new', 'Share this app', 'Feedback and rating', 'About this app']) { await more(page, name); await expect(page.locator(name === 'Feedback and rating' ? '#kfeed-title' : '#sheet-title')).toBeVisible(); await page.keyboard.press('Escape'); if (name === 'Feedback and rating') await page.keyboard.press('Escape'); }
   const second = await context.newPage(); await second.goto(`${site.url}?from=home`); await expect(second.locator('main h1')).toBeVisible(); expect(await page.evaluate(async () => { await document.fonts.load('16px Lexend'); return (await Promise.all(['qr.svg', 'icon-512.png', 'font-lexend.woff2'].map(f => fetch(f)))).every(r => r.ok); })).toBe(true);
 });
 

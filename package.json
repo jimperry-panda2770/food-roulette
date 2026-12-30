@@ -1,6 +1,6 @@
 {
   "name": "food-roulette",
-  "version": "2.9.1",
+  "version": "2.10.0",
   "private": true,
   "description": "Checks and tests for Food Roulette. The app itself needs none of this.",
   "engines": {
