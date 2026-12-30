@@ -39,7 +39,8 @@ const ODD = {
   'nothing where "seen" should be': { seen: null }, 'a word where "seen" should be': { seen: 'yes' }, 'nothing where "skip" should be': { skip: null }, 'a skip list that isn’t a list': { skip: { day: '2027-01-06', ids: 'x' } }, 'settings that aren’t settings': { settings: 'x' }, 'empty settings': { settings: null }, 'lists that aren’t lists': { picks: {}, shop: 'x', ideas: null, names: null }
 };
 const works = async page => { await expect(page.locator('main h1')).toBeVisible(); await page.locator('main .btn.main').click(); await expect(page.locator('h1.result').or(page.locator('h1', { hasText: 'Spinning' }))).toBeVisible(); };
-const settle = async page => { for (const box of ['#sheet', '#tour', '#sheet']) if (await page.locator(box).isVisible()) await page.keyboard.press('Escape'); };
+// Closes what the app shows by itself. The walkthrough is followed by "Put it on your phone", so wait until both are remembered as seen.
+const settle = page => expect(async () => { if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape'); const { seen } = await saved(page); expect(seen?.all2 && seen.setup).toBe(true); expect(await page.locator('dialog[open]').count()).toBe(0); }).toPass({ timeout: 15_000 });
 const names = async page => (await saved(page)).foods.map(f => f.name);
 
 for (const [what, odd] of Object.entries(ODD)) test(`an app already holding ${what} opens again, with every food`, async ({ page, site }) => {
