@@ -86,6 +86,11 @@ for (const [row, title] of [['Scan a barcode', 'Scan a barcode'], ['Snap the dir
 /* ---------- The Spin screen fits ---------- */
 const room = page => page.evaluate(() => { const nav = document.querySelector('nav.tabs').getBoundingClientRect().top, low = l => Math.max(0, ...[...document.querySelectorAll(l)].map(b => b.getBoundingClientRect().bottom)); return { main: low('.hero .btn.main') <= nav, all: low('.hero button') <= nav + 1 }; });
 for (const [width, height] of [[320, 568], [360, 640], [390, 844], [667, 375], [740, 360]]) for (const text of ['normal', 'xxl']) test(`the buttons fit on the Spin screen, ${width} by ${height}, ${text} text`, async ({ page, site }) => {
-  await page.setViewportSize({ width, height }); await site.open(page, set({ text })); expect(await room(page), 'before a spin').toEqual({ main: true, all: true }); await page.locator('main .btn.main').click(); await expect(page.locator('h1.result')).toBeVisible(); const got = await room(page); expect(got.main, 'the answer').toBe(true); if (text === 'normal') expect(got.all, 'the answer, every button').toBe(true);
-  if (width > height) expect(await page.evaluate(() => document.querySelector('.wheelbox').getBoundingClientRect().right <= document.querySelector('.hero .btn.main').getBoundingClientRect().left)).toBe(true);
+  await page.setViewportSize({ width, height }); await site.open(page, set({ text })); expect(await room(page), 'before a spin').toEqual({ main: true, all: true });
+  // Every food in turn, because the wheel's choice is up to chance (Old stew is too old to come up), and one with the longest name and details anyone can type
+  const long = food('f-long', 'Extra cheesy chicken and broccoli casserole with breadcrumbs', { brand: 'The Very Long Made-Up Kitchen Company', qty: 12 });
+  for (const f of [...data().foods.filter(x => x.qty !== 0 && x.name !== 'Old stew'), long]) {
+    await page.evaluate(([key, d]) => localStorage.setItem(key, JSON.stringify(d)), [site.key, { ...set({ text }), foods: [f] }]); await page.reload(); await page.locator('main .btn.main').click(); await expect(page.locator('h1.result')).toHaveText(f.name); const got = await room(page); expect(got.main, `the answer, ${f.name}`).toBe(true); if (text === 'normal' && f !== long) expect(got.all, `the answer, every button, ${f.name}`).toBe(true);
+    if (width > height) expect(await page.evaluate(() => document.querySelector('.wheelbox').getBoundingClientRect().right <= document.querySelector('.hero .btn.main').getBoundingClientRect().left)).toBe(true);
+  }
 });
