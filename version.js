@@ -3,13 +3,16 @@
 self.APP = {
   id: 'food-roulette',
   name: 'Food Roulette',
-  version: '2.7.1',
+  version: '2.8.0',
   url: 'https://jimperry-panda2770.github.io/food-roulette/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
   // The page that lists all the apps. The menu and About this app link to it.
   more: 'https://jimperry-panda2770.github.io/app-list/',
   notes: [
+    { version: '2.8.0', date: 'December 29, 2026', main: 'Feedback has a plain Comment choice.', items: [
+      'Under Feedback, choose Comment when it isn’t an idea, a problem or a question.'
+    ] },
     { version: '2.7.1', date: 'December 29, 2026', main: 'Clearer about what feedback sends.', items: [
       'The feedback screen and Help now say that feedback includes a random number for your phone. It always did, and it isn’t your name or email.',
       'Erase everything now also removes a copy of a damaged save, if there was one.'

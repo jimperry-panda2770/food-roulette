@@ -251,3 +251,5 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 #alarm h2 { font-size: 2.6rem; color: #fff; } #alarmname { margin: 0; font-size: 1.7rem; font-weight: 700; overflow-wrap: anywhere; } #alarmago { margin: 0; font-size: 1.2rem; max-width: 24rem; }
 #alarm .btn { width: 100%; max-width: 24rem; min-height: 5rem; font-size: 1.4rem; background: #fff; color: #1d4a27; border-color: #fff; }
 #alarm { border-radius: 0; } .steps .tcard .check { padding: 0; min-height: 48px; font-size: 1rem; } .steps .tcard label:has(:checked) span { text-decoration: none; }
+/* The four kinds of feedback sit two by two, so the words fit at every text size */
+:root .seg:has([name=kind]) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } :root .seg:has([name=kind]) label { border: 0; } :root .seg:has([name=kind]) label:nth-child(even) { border-left: 1px solid var(--edge); } :root .seg:has([name=kind]) label:nth-child(n+3) { border-top: 1px solid var(--edge); }
