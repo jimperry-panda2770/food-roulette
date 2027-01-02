@@ -3,13 +3,17 @@
 self.APP = {
   id: 'food-roulette',
   name: 'Food Roulette',
-  version: '2.11.0',
+  version: '2.12.0',
   url: 'https://jimperry-panda2770.github.io/food-roulette/',
   // The address that receives feedback. It adds feedback and votes, and gives back only the ideas chosen for the voting list.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
   // The page that lists all the apps. The menu and About this app link to it.
   more: 'https://jimperry-panda2770.github.io/app-list/',
   notes: [
+    { version: '2.12.0', date: 'January 1, 2027', main: 'Short messages stay off the buttons, and the walkthrough is easier to follow.', items: [
+      'Short messages now find a place where they don’t cover a button. Tap one to close it, or have it read aloud.',
+      'In the walkthrough, Back and Next stay in the same place, and an X closes it.'
+    ] },
     { version: '2.11.0', date: 'December 30, 2026', main: 'Pick your usual in one tap, and hear just one cooking step.', items: [
       'My usual is a new button on the Spin screen. It skips the wheel when you already know what you want.',
       'It’s the food you pick most. To choose it yourself, open Foods, tap a food’s three dots, then Make this my usual.',

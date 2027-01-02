@@ -8,6 +8,7 @@
 | `npm run lint` | Common code mistakes and unsafe habits (ESLint) | Seconds |
 | `npm run check:pwa` | Manifest, icons, offline list, links, version, security policy | Seconds |
 | `npm run check:kit` | This app doesn't use the shared kit yet. The check is ready for when it does | Seconds |
+| `npm run check:standards` | Which of our standards this app doesn't have yet. It only warns. See [Standards](https://github.com/jimperry-panda2770/PWA-Template/blob/main/docs/standards.md) | Seconds |
 | `npm run check:production` | Secrets, leftovers and size | Seconds |
 | `npm run test:unit` | The cooking guides, turning words into steps, and that the checks themselves work | Seconds |
 | `npm run checks` | All of the above | About ten seconds |
@@ -28,6 +29,7 @@ There is no build, so "production build" means: serve the real files in a folder
 | `data.spec.js` | Saved information, damage, backups, two windows, full storage |
 | `services.spec.js` | Barcode lookups and feedback, with pretend answers, and exactly what is sent |
 | `vote.spec.js` | Voting on ideas, with a pretend list |
+| `walk.spec.js` | The walkthrough's buttons stay put, its title is on one line, and short messages cover no button |
 | `standards.spec.js` | The Back button, Feedback on every screen, the picture with made-up private details, and how the Spin screen fits |
 | `injection.spec.js` | Harmful code in names, backups, barcode answers and messages. Also that the security policy blocks code that gets through |
 | `offline.spec.js` | Offline files, opening without a signal, whether it can be installed |
