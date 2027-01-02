@@ -25,6 +25,7 @@ module.exports = [
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   { files: ['*.js'], languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: { ...browser, ...names('APP') } }, rules: { ...rules, 'no-console': 'error' } },
   // The shared files are written as "const Working = …", so the app can use the name.
+  { files: ['back.js'], languageOptions: { globals: names('Kit') } }, // it asks whether the shared kit is there
   { files: ['*.js'], ignores: ['working.js'], languageOptions: { globals: names('Working') } },
   { files: ['working.js', 'vote.js', 'back.js', 'snapshot.js'], rules: { 'no-unused-vars': ['error', { varsIgnorePattern: '^(Working|Vote|Back|Snapshot)$' }] } },
   { files: ['version.js', 'guides.js', 'label.js', 'sw.js'], rules: { strict: 'off' } },
